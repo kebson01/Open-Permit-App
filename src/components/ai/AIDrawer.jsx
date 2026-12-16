@@ -18,10 +18,10 @@ const PAGE_PROMPTS = (city) => ({
     "How long does permit review take?",
     "Do I need a contractor for this permit?",
   ],
-  FeeCalculator: [
-    "Why is my fee so high?",
-    "Are there any fee exemptions?",
-    "What's included in the technology fee?",
+  PropertyLookup: [
+    "What does an expired permit mean for a sale?",
+    "How do I close an open permit?",
+    "Who can schedule a final inspection?",
   ],
 });
 
@@ -34,7 +34,8 @@ const DEFAULT_PROMPTS = (city) => [
 const PAGE_DISPLAY_NAMES = {
   Home: "Home",
   PermitGuide: "Visual Permit Guide",
-  FeeCalculator: "Fee Calculator",
+  PropertyLookup: "Property report",
+  Contractors: "Contractors",
 };
 
 const LOADING_STEPS = [

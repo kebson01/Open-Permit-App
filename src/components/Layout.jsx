@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, BookOpen, Camera, Building2, HardHat } from "lucide-react";
+import { Search, BookOpen, HardHat } from "lucide-react";
 import InstallPrompt from "@/components/InstallPrompt";
+import AskButton from "@/components/ai/AskButton";
 import { C, F, T } from "@/lib/theme";
 
 /**
@@ -16,14 +17,16 @@ import { C, F, T } from "@/lib/theme";
  * one place per breakpoint, and the footer reserves the tab bar's height.
  */
 
-// The whole app. Everything else is reached from inside a permit.
+// The whole app. The property report is reached by searching from Home, so
+// "Look up" covers both; Permit Guide and Contractors are the supporting tools.
 const NAV_ITEMS = [
-  { to: "/",            label: "Home",         icon: Home },
+  { to: "/",            label: "Look up",      icon: Search,   also: ["/property"] },
   { to: "/PermitGuide", label: "Permit Guide", icon: BookOpen },
-  { to: "/CameraScan",  label: "Scan an Item", icon: Camera },
-  { to: "/property",    label: "Property",     icon: Building2 },
   { to: "/contractors", label: "Contractors",  icon: HardHat },
 ];
+
+// Pages that get the small "Ask a question" button. Admin pages don't.
+const ASK_PAGES = new Set(["Home", "PropertyLookup", "Contractors", "PermitInfo"]);
 
 const TAB_BAR_HEIGHT = 60;
 
@@ -36,8 +39,10 @@ const FOOTER_LINKS = [
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
 
-  const isActive = (path) =>
-    location.pathname === path || currentPageName === path.replace("/", "");
+  const isActive = (item) =>
+    location.pathname === item.to ||
+    (item.also || []).includes(location.pathname) ||
+    currentPageName === item.to.replace("/", "");
 
   return (
     <div className="flex min-h-screen flex-col" style={{ background: C.ground }}>
@@ -46,7 +51,7 @@ export default function Layout({ children, currentPageName }) {
           Fixed height, always visible: the city bar on the pages below
           sticks to its underside and needs a stable offset. */}
       <header
-        className="sticky top-0 z-40"
+        className="sticky top-0 z-40 print:hidden"
         style={{ height: 64, background: C.surface, borderBottom: `1px solid ${C.line}` }}
       >
         <div className="mx-auto flex h-full max-w-[1280px] items-center gap-6 px-4 md:px-6">
@@ -70,14 +75,14 @@ export default function Layout({ children, currentPageName }) {
               <Link
                 key={item.to}
                 to={item.to}
-                aria-current={isActive(item.to) ? "page" : undefined}
+                aria-current={isActive(item) ? "page" : undefined}
                 className="whitespace-nowrap rounded-lg px-3 py-1.5 no-underline transition-colors"
                 style={{
                   fontFamily: F.head,
                   fontSize: T.small,
                   fontWeight: 700,
-                  color: isActive(item.to) ? C.brand : C.muted,
-                  boxShadow: isActive(item.to) ? `inset 0 -2px 0 ${C.brand}` : "none",
+                  color: isActive(item) ? C.brand : C.muted,
+                  boxShadow: isActive(item) ? `inset 0 -2px 0 ${C.brand}` : "none",
                 }}
               >
                 {item.label}
@@ -94,7 +99,7 @@ export default function Layout({ children, currentPageName }) {
           reachable rather than pinned underneath it. */}
       <footer
         style={{ background: C.surface, borderTop: `1px solid ${C.line}` }}
-        className="pb-[60px] md:pb-0"
+        className="pb-[60px] md:pb-0 print:hidden"
       >
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-6 md:flex-row md:items-center md:justify-between md:px-6">
           <p style={{ color: C.faint, fontFamily: F.body, fontSize: T.caption }}>
@@ -123,10 +128,10 @@ export default function Layout({ children, currentPageName }) {
       </footer>
 
       {/* ── MOBILE TAB BAR ───────────────────────────────────────────
-          Labels are short enough to fit five across at 360px without
+          Labels are short enough to fit across at 360px without
           truncating; safe-area padding keeps them clear of the gesture bar. */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-30 flex md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-30 flex md:hidden print:hidden"
         aria-label="Main"
         style={{
           height: TAB_BAR_HEIGHT,
@@ -136,7 +141,7 @@ export default function Layout({ children, currentPageName }) {
         }}
       >
         {NAV_ITEMS.map(item => {
-          const active = isActive(item.to);
+          const active = isActive(item);
           return (
             <Link
               key={item.to}
@@ -161,6 +166,7 @@ export default function Layout({ children, currentPageName }) {
         })}
       </nav>
 
+      {ASK_PAGES.has(currentPageName) && <AskButton currentPageName={currentPageName} />}
       <InstallPrompt />
     </div>
   );

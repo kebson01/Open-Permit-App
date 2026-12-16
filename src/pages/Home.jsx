@@ -1,28 +1,21 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
-  Camera, BookOpen, Building2, HardHat, ShieldCheck, Calculator,
-  ChevronRight, ChevronDown, Search,
+  Search, BookOpen, HardHat, ChevronRight, ChevronDown,
+  ShieldAlert, ListChecks, Wrench, Home as HomeIcon, KeyRound, Hammer, FileText,
 } from "lucide-react";
-import AIDrawer from "../components/ai/AIDrawer";
-import CityBar from "@/components/CityBar";
+import { supabase } from "@/lib/supabaseClient";
 import { useCities } from "@/hooks/useCities";
-import { resolveCity } from "@/lib/permitTypes";
 import { C, F, T, RADIUS, SHADOW } from "@/lib/theme";
 
 /**
  * The start screen.
  *
- * This was a landing page: a stock hero, a three-step "path to approval" for a
- * wizard that does not exist, 22 city cards each repeating the same sentence,
- * and a closing call-to-action pointing at a page already in the tab bar. Six
- * screens of scroll on a phone before anything a homeowner could act on.
- *
- * What someone actually arrives with is one question about one piece of work at
- * one address, so the page is now ordered by that: which city, then ask, then
- * the ways to find out, then the things worth knowing regardless. Coverage is a
- * disclosure rather than a list, because it answers a question almost nobody
- * opens the app to ask.
+ * Open Permit is now a property permit lookup first: someone arrives with an
+ * address and one question — is anything open on this house? So the page
+ * leads with the address search, says plainly what the report shows, and
+ * keeps the permit guide and contractor search as supporting tools below.
+ * Questions go to the small "Ask a question" button in the corner.
  */
 
 // Each of these previously cited a bill number and effective date. Verified
@@ -58,50 +51,43 @@ const LAW_CARDS = [
   },
 ];
 
-// Ordered by how a homeowner arrives at the question, not by how the app is
-// built. Pointing a camera needs no vocabulary; the guide needs you to
-// recognise the part of the house; the rest need you to already know the words.
-const ACTIONS = [
-  { icon: Camera,    to: "/CameraScan",  title: "Scan an item",               sub: "Point your camera at it and get an answer" },
-  { icon: BookOpen,  to: "/PermitGuide", title: "Browse the visual guide",    sub: "Tap a part of the house to see what it needs" },
-  { icon: Building2, to: "/property",    title: "Look up a property",         sub: "Zoning and parcel details by address or folio" },
-  { icon: HardHat,   to: "/contractors", title: "Find a licensed contractor", sub: "Search the state licence file by trade and city" },
+const WHAT_YOU_SEE = [
+  { icon: ShieldAlert, title: "One clear answer", body: "Action needed, worth a look, or no open permits." },
+  { icon: ListChecks,  title: "Every permit on file", body: "What the work was, when, and where it stands." },
+  { icon: Wrench,      title: "How to close it", body: "Plain steps and who to call at the city." },
 ];
 
-const SECONDARY = [
-  { icon: ShieldCheck, to: "/ExemptionChecker", label: "Do I need a permit?" },
-  { icon: Calculator,  to: "/FeeCalculator",    label: "Estimate the fee" },
+const WHO = [
+  { icon: KeyRound,  title: "Buying a home",     body: "Catch open or expired permits before closing." },
+  { icon: HomeIcon,  title: "Own a home",        body: "Close out old permits before you sell or refinance." },
+  { icon: Hammer,    title: "Contractors",       body: "Check a job site's history before you quote." },
+  { icon: FileText,  title: "Realtors and title", body: "Screen a listing or closing file in a minute." },
 ];
 
-const AI_CHIPS = [
-  "Do I need a fence permit?",
-  "What permits for a pool?",
-  "Solar panel requirements",
+const TOOLS = [
+  { icon: BookOpen, to: "/PermitGuide", title: "Permit Guide",              sub: "What a city requires for the work you're planning" },
+  { icon: HardHat,  to: "/contractors", title: "Find a licensed contractor", sub: "Search the state licence file by trade and city" },
 ];
 
-function ActionRow({ icon: Icon, to, title, sub }) {
+function Section({ title, children, className = "" }) {
   return (
-    <Link
-      to={to}
-      className="flex items-center gap-3.5 px-4 py-3.5 no-underline transition-colors hover:bg-[#f7f9fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-      style={{ borderBottom: `1px solid ${C.line}` }}
+    <section className={className}>
+      <h2 className="mb-2" style={{ fontFamily: F.head, fontSize: T.lead, fontWeight: 800, letterSpacing: "-0.01em" }}>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Card({ children, className = "" }) {
+  return (
+    <div
+      className={`overflow-hidden ${className}`}
+      style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}
     >
-      <span
-        className="flex h-10 w-10 shrink-0 items-center justify-center"
-        style={{ background: C.brandSoft, borderRadius: 10 }}
-      >
-        <Icon className="h-5 w-5" style={{ color: C.brand }} aria-hidden="true" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block" style={{ color: C.ink, fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>
-          {title}
-        </span>
-        <span className="block" style={{ color: C.muted, fontFamily: F.body, fontSize: T.small, lineHeight: 1.45 }}>
-          {sub}
-        </span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
-    </Link>
+      {children}
+    </div>
   );
 }
 
@@ -132,122 +118,182 @@ function LawCard({ card, open, onToggle }) {
   );
 }
 
+/** Which cities have permit history loaded, straight from the database. */
+function usePermitCoverage() {
+  const [rows, setRows] = useState([]);
+  useEffect(() => {
+    let live = true;
+    supabase
+      .from("city_data_coverage")
+      .select("city_name, has_permit_records, permit_record_count, last_updated")
+      .eq("has_permit_records", true)
+      .then(({ data }) => {
+        if (!live) return;
+        setRows((data || []).filter(r => (r.permit_record_count || 0) > 0)
+          .sort((a, b) => b.permit_record_count - a.permit_record_count));
+      });
+    return () => { live = false; };
+  }, []);
+  return rows;
+}
+
 export default function Home() {
+  const navigate = useNavigate();
   const { cities } = useCities();
-  const [city, setCity] = useState(() => resolveCity());
-  const [question, setQuestion] = useState("");
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiInitialMessage, setAiInitialMessage] = useState("");
+  const history = usePermitCoverage();
+  const [query, setQuery] = useState("");
   const [openLaw, setOpenLaw] = useState(null);
   const [showCoverage, setShowCoverage] = useState(false);
 
-  const ask = (msg) => { setAiInitialMessage(msg); setAiOpen(true); };
-  const submit = () => { if (question.trim()) { ask(question.trim()); setQuestion(""); } };
+  const submit = (e) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (q.length >= 3) navigate(`/property?q=${encodeURIComponent(q)}`);
+  };
 
-  // Coverage is whatever the database actually holds — permit_type_count is
-  // recomputed from the per-city tables, so this cannot drift the way the old
-  // hardcoded six-city list did.
-  const covered = cities
-    .filter(c => (c.permit_type_count || 0) > 0)
-    .sort((a, b) => b.permit_type_count - a.permit_type_count);
+  const guides = cities.filter(c => (c.permit_type_count || 0) > 0).length;
 
   return (
     <div style={{ background: C.ground, fontFamily: F.body, color: C.ink }}>
-      <CityBar value={city} onChange={setCity} />
 
-      <div className="mx-auto max-w-[720px] px-4 pb-10 pt-5">
-
-        {/* ── ASK ──────────────────────────────────────────────────── */}
-        <h1
-          className="mb-3"
-          style={{ fontFamily: F.head, fontSize: T.title, fontWeight: 800, letterSpacing: "-0.02em", textWrap: "balance" }}
-        >
-          What are you planning to do?
-        </h1>
-
-        <div
-          className="flex items-center gap-2 px-3"
-          style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS, boxShadow: SHADOW }}
-        >
-          <Search className="h-4 w-4 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
-          <label htmlFor="home-ask" className="sr-only">Ask about a permit</label>
-          <input
-            id="home-ask"
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
-            placeholder="Replacing a water heater, adding a fence…"
-            className="h-12 min-w-0 flex-1 bg-transparent focus:outline-none"
-            style={{ fontFamily: F.body, fontSize: T.body, color: C.ink }}
-          />
-          <button
-            onClick={submit}
-            disabled={!question.trim()}
-            className="shrink-0 px-3.5 py-1.5 text-white transition-opacity disabled:opacity-35"
-            style={{ background: C.brand, borderRadius: 8, fontFamily: F.head, fontSize: T.small, fontWeight: 700 }}
+      {/* ── SEARCH ─────────────────────────────────────────────────── */}
+      <section style={{ background: C.brand }}>
+        <div className="mx-auto max-w-[720px] px-4 pb-9 pt-8 md:pb-12 md:pt-12">
+          <p
+            className="mb-2 uppercase"
+            style={{ color: "#a9c3dd", fontFamily: F.head, fontSize: T.caption, fontWeight: 700, letterSpacing: "0.08em" }}
           >
-            Ask
-          </button>
-        </div>
+            Broward County, Florida
+          </p>
+          <h1
+            style={{
+              color: "#ffffff", fontFamily: F.head, fontSize: "clamp(28px, 6vw, 40px)", fontWeight: 800,
+              letterSpacing: "-0.02em", lineHeight: 1.1, textWrap: "balance",
+            }}
+          >
+            Look up any property&rsquo;s permit history
+          </h1>
+          <p className="mt-3" style={{ color: "#d4e2ef", fontSize: T.lead, lineHeight: 1.5, maxWidth: 560 }}>
+            See every permit on file, what&rsquo;s still open, and how to close it, before you buy, build or sell.
+          </p>
 
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {AI_CHIPS.map(chip => (
+          <form
+            onSubmit={submit}
+            role="search"
+            className="mt-6 flex flex-wrap items-center gap-2 p-2"
+            style={{ background: C.surface, borderRadius: 14, boxShadow: SHADOW }}
+          >
+            <div className="flex min-w-0 flex-[1_1_240px] items-center gap-2 px-2">
+              <Search className="h-5 w-5 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
+              <label htmlFor="home-address" className="sr-only">Street address or folio number</label>
+              <input
+                id="home-address"
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Street address or folio number"
+                autoComplete="street-address"
+                className="h-12 min-w-0 flex-1 bg-transparent focus:outline-none"
+                style={{ fontFamily: F.body, fontSize: T.lead, color: C.ink }}
+              />
+            </div>
             <button
-              key={chip}
-              onClick={() => ask(chip)}
-              className="px-3 py-1.5 transition-colors hover:brightness-95"
-              style={{ background: C.brandSoft, color: C.brand, borderRadius: 999, fontFamily: F.body, fontSize: T.caption, fontWeight: 600 }}
+              type="submit"
+              disabled={query.trim().length < 3}
+              className="h-12 flex-[1_0_auto] px-6 text-white transition-opacity disabled:opacity-50 sm:flex-none"
+              style={{ background: C.ok, borderRadius: 10, fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}
             >
-              {chip}
+              Check permits
             </button>
-          ))}
+          </form>
+          <p className="mt-3" style={{ color: "#a9c3dd", fontSize: T.small }}>
+            Free to search. No account needed.
+          </p>
         </div>
+      </section>
 
-        {/* ── THE WAYS IN ──────────────────────────────────────────── */}
-        <div
-          className="mt-7 overflow-hidden"
-          style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS, boxShadow: SHADOW }}
-        >
-          {ACTIONS.map(a => <ActionRow key={a.to} {...a} />)}
-          <div className="flex">
-            {SECONDARY.map((s, i) => (
-              <Link
-                key={s.to}
-                to={s.to}
-                className="flex flex-1 items-center justify-center gap-2 py-3 no-underline transition-colors hover:bg-[#f7f9fb]"
-                style={{ borderLeft: i > 0 ? `1px solid ${C.line}` : "none" }}
-              >
-                <s.icon className="h-4 w-4" style={{ color: C.brand }} aria-hidden="true" />
-                <span style={{ color: C.brand, fontFamily: F.head, fontSize: T.small, fontWeight: 700 }}>{s.label}</span>
-              </Link>
+      <div className="mx-auto max-w-[720px] space-y-8 px-4 pb-12 pt-7">
+
+        {/* ── WHAT THE REPORT SHOWS ─────────────────────────────────── */}
+        <Section title="What you get for an address">
+          <Card>
+            <ul className="grid sm:grid-cols-3">
+              {WHAT_YOU_SEE.map((w, i) => (
+                <li
+                  key={w.title}
+                  className={`flex gap-3 p-4 ${i > 0 ? "border-t sm:border-l sm:border-t-0" : ""}`}
+                  style={{ borderColor: C.line }}
+                >
+                  <w.icon className="mt-0.5 h-5 w-5 shrink-0" style={{ color: C.brand }} aria-hidden="true" />
+                  <span>
+                    <span className="block" style={{ fontFamily: F.head, fontSize: T.small, fontWeight: 700 }}>{w.title}</span>
+                    <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.5 }}>{w.body}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </Section>
+
+        {/* ── WHO IT'S FOR ──────────────────────────────────────────── */}
+        <Section title="Who uses Open Permit">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {WHO.map(w => (
+              <Card key={w.title}>
+                <div className="flex gap-3 p-4">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center"
+                    style={{ background: C.brandSoft, borderRadius: 10 }}
+                  >
+                    <w.icon className="h-5 w-5" style={{ color: C.brand }} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block" style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>{w.title}</span>
+                    <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.5 }}>{w.body}</span>
+                  </span>
+                </div>
+              </Card>
             ))}
           </div>
-        </div>
+        </Section>
 
-        {/* ── FLORIDA RULES ────────────────────────────────────────── */}
-        <h2 className="mb-2 mt-8" style={{ fontFamily: F.head, fontSize: T.lead, fontWeight: 800, letterSpacing: "-0.01em" }}>
-          Worth knowing, wherever you are in Florida
-        </h2>
-        <div
-          className="overflow-hidden"
-          style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}
-        >
-          {LAW_CARDS.map((card, i) => (
-            <LawCard
-              key={card.title}
-              card={card}
-              open={openLaw === i}
-              onToggle={() => setOpenLaw(openLaw === i ? null : i)}
-            />
-          ))}
-        </div>
+        {/* ── SUPPORTING TOOLS ──────────────────────────────────────── */}
+        <Section title="Planning work?">
+          <Card>
+            {TOOLS.map((t, i) => (
+              <Link
+                key={t.to}
+                to={t.to}
+                className="flex items-center gap-3.5 px-4 py-3.5 no-underline transition-colors hover:bg-[#f7f9fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                style={{ borderTop: i > 0 ? `1px solid ${C.line}` : "none" }}
+              >
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center"
+                  style={{ background: C.brandSoft, borderRadius: 10 }}
+                >
+                  <t.icon className="h-5 w-5" style={{ color: C.brand }} aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block" style={{ color: C.ink, fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>{t.title}</span>
+                  <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.45 }}>{t.sub}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
+              </Link>
+            ))}
+          </Card>
+        </Section>
 
-        {/* ── COVERAGE ─────────────────────────────────────────────── */}
-        <div
-          className="mt-8 overflow-hidden"
-          style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}
-        >
+        {/* ── FLORIDA RULES ─────────────────────────────────────────── */}
+        <Section title="Worth knowing, wherever you are in Florida">
+          <Card>
+            {LAW_CARDS.map((card, i) => (
+              <LawCard key={card.title} card={card} open={openLaw === i} onToggle={() => setOpenLaw(openLaw === i ? null : i)} />
+            ))}
+          </Card>
+        </Section>
+
+        {/* ── COVERAGE ──────────────────────────────────────────────── */}
+        <Card>
           <button
             onClick={() => setShowCoverage(v => !v)}
             aria-expanded={showCoverage}
@@ -255,12 +301,12 @@ export default function Home() {
           >
             <span className="min-w-0 flex-1">
               <span className="block" style={{ color: C.ink, fontFamily: F.head, fontSize: T.small, fontWeight: 700 }}>
-                {covered.length > 0
-                  ? `Permit requirements loaded for ${covered.length} Broward cities`
-                  : "Loading coverage…"}
+                {history.length > 0
+                  ? `Permit history loaded for ${history.length} ${history.length === 1 ? "city" : "cities"} so far`
+                  : "Where we have permit history"}
               </span>
-              <span className="block" style={{ color: C.muted, fontFamily: F.body, fontSize: T.caption }}>
-                Weston also includes 138,193 historical permit records
+              <span className="block" style={{ color: C.muted, fontSize: T.caption }}>
+                {guides > 0 ? `Permit requirements for ${guides} Broward cities. More permit history is added city by city.` : "More cities are added as their records come in."}
               </span>
             </span>
             <ChevronDown
@@ -269,43 +315,26 @@ export default function Home() {
               aria-hidden="true"
             />
           </button>
-
-          {showCoverage && (
-            <ul
-              className="grid grid-cols-2 gap-x-4 px-4 pb-4"
-              style={{ borderTop: `1px solid ${C.line}`, paddingTop: 12 }}
-            >
-              {covered.map(c => (
-                <li key={c.name} className="py-1">
-                  <Link
-                    to={`/PermitGuide?city=${encodeURIComponent(c.name)}`}
-                    className="flex items-baseline justify-between gap-2 no-underline"
-                  >
-                    <span className="truncate" style={{ color: C.brand, fontFamily: F.body, fontSize: T.small, fontWeight: 600 }}>
-                      {c.name}
-                    </span>
-                    <span style={{ color: C.faint, fontFamily: F.body, fontSize: T.caption, fontVariantNumeric: "tabular-nums" }}>
-                      {c.permit_type_count}
-                    </span>
-                  </Link>
+          {showCoverage && history.length > 0 && (
+            <ul className="px-4 pb-3" style={{ borderTop: `1px solid ${C.line}` }}>
+              {history.map(r => (
+                <li key={r.city_name} className="flex items-baseline justify-between gap-3 py-2" style={{ borderBottom: `1px solid ${C.line}` }}>
+                  <span style={{ fontSize: T.small, fontWeight: 600 }}>{r.city_name}</span>
+                  <span style={{ color: C.muted, fontSize: T.caption, fontVariantNumeric: "tabular-nums" }}>
+                    {Number(r.permit_record_count).toLocaleString()} permits
+                    {r.last_updated ? ` · updated ${new Date(r.last_updated + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : ""}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </Card>
 
-        <p className="mt-6" style={{ color: C.faint, fontFamily: F.body, fontSize: T.caption, lineHeight: 1.6 }}>
-          Open Permit is a guide, not a permitting authority. Confirm anything that matters with your
-          city&rsquo;s building department before you file or begin work.
+        <p style={{ color: C.faint, fontSize: T.caption, lineHeight: 1.6 }}>
+          Open Permit is a guide, not a permitting authority. Records come from public city and county data and can lag
+          behind the city&rsquo;s own system. Confirm anything that matters with your city&rsquo;s building department.
         </p>
       </div>
-
-      <AIDrawer
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        currentPageName="Home"
-        initialMessage={aiInitialMessage}
-      />
     </div>
   );
 }
