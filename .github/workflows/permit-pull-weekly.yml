@@ -1,0 +1,70 @@
+name: Weekly permit pull
+
+# Pulls each EnerGov city's permits for the past 8 days (applied, issued,
+# finaled or expiring) and upserts them into Supabase.
+#
+# Needs:
+#   secret   SUPABASE_SERVICE_ROLE_KEY  service-role key of the target project
+#   variable SUPABASE_URL               optional; defaults to the production project
+#                                       (set it to the staging project's URL to test)
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"   # Mondays 07:17 UTC (02:17 Eastern)
+  workflow_dispatch:
+    inputs:
+      city:
+        description: City
+        default: Sunrise
+      mode:
+        description: weekly or backfill
+        default: weekly
+      days:
+        description: "weekly: days to look back"
+        default: "8"
+      since:
+        description: "backfill: start date YYYY-MM-DD"
+        default: ""
+      until:
+        description: "optional end date YYYY-MM-DD"
+        default: ""
+
+concurrency:
+  group: permit-pull
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        city: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.city)) || fromJSON('["Sunrise"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Pull and load
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://gbknnjidqpmjrwlooluw.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MODE: ${{ inputs.mode || 'weekly' }}
+          DAYS: ${{ inputs.days || '8' }}
+          SINCE: ${{ inputs.since }}
+          UNTIL: ${{ inputs.until }}
+          CITY: ${{ matrix.city }}
+        run: |
+          args=(--city "$CITY" --mode "$MODE" --days "$DAYS" --out "permits.csv" --load)
+          [ -n "$SINCE" ] && args+=(--since "$SINCE")
+          [ -n "$UNTIL" ] && args+=(--until "$UNTIL")
+          python3 scripts/permit_pull/energov_pull.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: permits-${{ matrix.city }}-${{ github.run_id }}
+          path: permits.csv
+          if-no-files-found: ignore
+          retention-days: 30
