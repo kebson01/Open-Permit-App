@@ -3,9 +3,9 @@
 Permit pull from Tyler EnerGov (Civic Access / Self Service) portals.
 
 Calls the same public JSON search the city's portal uses: no login, no API key.
-First city: Sunrise. Other EnerGov cities in Broward (Hallandale Beach, Oakland
-Park, Pembroke Pines) need their tenant headers confirmed, then an entry in
-CITIES and a permit records table.
+Cities: Sunrise, Oakland Park. Other EnerGov cities in Broward (Hallandale
+Beach, Pembroke Pines) need an entry in CITIES (tenant details come from
+<base>/api/tenants/gettenantslist) and a permit records table.
 
 Modes
   weekly    Every permit applied for, issued, finaled or expiring in the window
@@ -48,6 +48,16 @@ CITIES = {
         "tenant_name": "SunriseFL Prod",
         # The portal says records before this date may not be up to date.
         "history_note": "Records before 2019-05-13 may not be updated in the portal.",
+    },
+    "Oakland Park": {
+        # Tyler-hosted. Tenant details from <base>/api/tenants/gettenantslist.
+        # BLOCKED (Dec 16, 2026): tylerhost.net answers 403 to this script's
+        # User-Agent, so pulls fail. Not worked around on purpose; get data via
+        # a public records request or ask the city/Tyler to allow the client.
+        "base": "https://oaklandparkfl-energovweb.tylerhost.net/apps/selfservice",
+        "tenant_id": "1",
+        "tenant_name": "EnerGovProd",
+        "tenant_url": "home",
     },
 }
 
@@ -126,7 +136,8 @@ class EnerGov:
             # EnerGov answers 403 without the tenant headers.
             "tenantId": cfg["tenant_id"],
             "tenantName": cfg["tenant_name"],
-            "Tyler-TenantUrl": cfg["tenant_name"],
+            # Usually the tenant name; Tyler-hosted portals use their own key.
+            "Tyler-TenantUrl": cfg.get("tenant_url", cfg["tenant_name"]),
             "Tyler-Tenant-Culture": "en-US",
             "User-Agent": USER_AGENT,
         }
