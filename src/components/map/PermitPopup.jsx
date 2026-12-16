@@ -2,9 +2,8 @@ import React, { useState, useEffect } from "react";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/supabase";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { X, FileText, Calculator, ExternalLink, CheckSquare, Square, Info, ClipboardList, Clock, Sparkles, Phone, MapPin, Globe, Wind } from "lucide-react";
+import { X, FileText, ExternalLink, CheckSquare, Square, Info, ClipboardList, Clock, Phone, MapPin, Globe, Wind } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import ZonePhotoAnalyzer from "./ZonePhotoAnalyzer";
 import FBCSection from "./FBCSection";
 import CountyRules from "@/components/CountyRules";
 import { useCountyRules, rulesForPermit } from "@/lib/countyRules";
@@ -423,34 +422,7 @@ export default function PermitPopup({ permit, city, userMode = "homeowner", onCl
           </div>
 
 
-          {/* AI Photo Analysis */}
-          <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
-            <div style={{ background: C.surface }}>
-              <div className="px-4 py-2 flex items-center gap-2" style={{ background: C.brand }}>
-                <Sparkles className="w-3.5 h-3.5 text-white" aria-hidden="true" />
-                <span
-                  className="text-white uppercase"
-                  style={{ fontFamily: F.head, fontSize: T.caption, fontWeight: 700, letterSpacing: "0.06em" }}
-                >
-                  Photo analysis
-                </span>
-              </div>
-              <div className="p-3">
-                <ZonePhotoAnalyzer permitName={current.name} permitDescription={current.description} cityName={city} />
-              </div>
-            </div>
-          </div>
-
           <div className="flex gap-3">
-            <Link
-              to={createPageUrl("FeeCalculator") + `?permit=${encodeURIComponent(current.name)}&city=${encodeURIComponent(city || "")}`}
-              className="flex-1"
-            >
-              <Button className="w-full text-white rounded-xl" style={{ background: C.brand }}>
-                <Calculator className="w-4 h-4 mr-2" />
-                Calculate Fee
-              </Button>
-            </Link>
             <Link to={createPageUrl("PermitInfo") + `?permit=${encodeURIComponent(current.name)}&city=${encodeURIComponent(city || "")}`}>
               <Button variant="outline" className="rounded-xl gap-1.5">
                 <ExternalLink className="w-4 h-4" />
