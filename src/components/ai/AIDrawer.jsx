@@ -33,7 +33,7 @@ const DEFAULT_PROMPTS = (city) => [
 
 const PAGE_DISPLAY_NAMES = {
   Home: "Home",
-  PermitGuide: "Visual Permit Guide",
+  PermitGuide: "All permits",
   PropertyLookup: "Property report",
   Contractors: "Contractors",
 };
@@ -153,7 +153,7 @@ export default function AIDrawer({ open, onClose, currentPageName, initialMessag
 
       {/* Drawer */}
       <div
-        className={`fixed top-0 right-0 h-full z-[60] flex flex-col bg-white shadow-2xl transition-transform duration-300 ease-out w-full md:w-[420px]`}
+        className={`fixed top-0 right-0 h-full z-[60] flex flex-col bg-white ${open ? "shadow-2xl" : ""} transition-transform duration-300 ease-out w-full md:w-[420px]`}
         style={{ transform: open ? "translateX(0)" : "translateX(100%)" }}
       >
         {/* Header */}

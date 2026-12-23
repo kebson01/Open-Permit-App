@@ -64,8 +64,8 @@ export default function OrdinancesPanel({ open, onClose, city, onAskAI }) {
         aria-label={title}
         aria-hidden={!open}
         inert={open ? undefined : ""}
-        className={`fixed top-0 right-0 h-full w-full sm:w-[420px] shadow-2xl z-50 transform transition-transform duration-300 flex flex-col ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`fixed top-0 right-0 h-full w-full sm:w-[420px] z-50 transform transition-transform duration-300 flex flex-col ${
+          open ? "translate-x-0 shadow-2xl" : "translate-x-full"
         }`}
         style={{ background: C.surface, fontFamily: F.body }}
       >

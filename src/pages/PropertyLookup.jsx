@@ -180,7 +180,7 @@ function roleTips(role, { level, city }) {
         hasProblems
           ? "An open permit for the same kind of work can hold up a new one. Sort it out, or price it in, before you quote."
           : "Nothing open on file, so a new permit shouldn't be held up by an old one.",
-        `See what ${city || "the city"} requires for the permit you need in the Permit Guide.`,
+        `See what ${city || "the city"} requires for the permit you need under All permits.`,
       ];
     case "realtor":
       return [
@@ -230,7 +230,7 @@ function WhyHere({ level, city }) {
           ))}
           {role === "contractor" && (
             <li className="flex flex-wrap gap-2 pt-1">
-              <Link to={`${createPageUrl("PermitGuide")}?city=${encodeURIComponent(city || "")}`} className="font-semibold" style={{ color: C.brand }}>Open the Permit Guide</Link>
+              <Link to={`${createPageUrl("PermitGuide")}?city=${encodeURIComponent(city || "")}`} className="font-semibold" style={{ color: C.brand }}>See all permits</Link>
               <span style={{ color: C.faint }}>·</span>
               <Link to="/contractors" className="font-semibold" style={{ color: C.brand }}>Find licensed subs</Link>
             </li>

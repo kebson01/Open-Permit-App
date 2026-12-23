@@ -22,12 +22,12 @@ import { C, F, T } from "@/lib/theme";
 const NAV_ITEMS = [
   { to: "/",            label: "Home",         icon: House },
   { to: "/property",    label: "Look up",      icon: Search },
-  { to: "/PermitGuide", label: "Permit Guide", icon: BookOpen },
+  { to: "/PermitGuide", label: "All permits", icon: BookOpen },
   { to: "/contractors", label: "Contractors",  icon: HardHat },
 ];
 
 // Pages that get the small "Ask a question" button. Admin pages don't.
-const ASK_PAGES = new Set(["Home", "PropertyLookup", "Contractors", "PermitInfo"]);
+const ASK_PAGES = new Set(["Home", "PropertyLookup", "Contractors", "PermitInfo", "PermitGuide"]);
 
 const TAB_BAR_HEIGHT = 60;
 

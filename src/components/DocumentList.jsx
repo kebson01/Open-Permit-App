@@ -73,15 +73,15 @@ function DocumentItem({ name, explainer }) {
               {explainer.where_to_get}
             </p>
           )}
-          {explainer.download_url && (
+          {explainer.link && (
             <a
-              href={explainer.download_url}
+              href={explainer.link.url}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex items-center gap-1 text-xs font-semibold no-underline hover:underline"
               style={{ color: PRIMARY }}
             >
-              Go to the form <ExternalLink className="h-3 w-3" />
+              {explainer.link.label} <ExternalLink className="h-3 w-3" />
             </a>
           )}
         </div>

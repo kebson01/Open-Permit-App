@@ -1,94 +1,17 @@
-import React, { useState } from "react";
+import { describePermit } from "@/lib/houseSpots";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, EyeOff, List, BookOpen, X, ArrowRight,
-  Building2, HardHat, Layers, ChevronRight,
-  Phone, ExternalLink, Info
-} from "lucide-react";
+import { Search, X, BookOpen, ChevronRight, Phone, ExternalLink, Info } from "lucide-react";
 import { useCities, cityUsesBrowardCounty } from "@/hooks/useCities";
 import { fetchPermitTypes, resolveCity, rememberCity } from "@/lib/permitTypes";
-import { matchPermits, partForZone } from "@/lib/houseParts";
-import HouseView from "../components/map/HouseView";
-import PermitPopup from "../components/map/PermitPopup";
-import PermitsPanel from "../components/map/PermitsPanel";
-import OrdinancesPanel from "../components/map/OrdinancesPanel";
-import AIDrawer from "../components/ai/AIDrawer";
+import { PERMIT_GROUPS, groupFor, searchPermits } from "@/lib/permitGroups";
+import { partForZone } from "@/lib/houseParts";
+import DetailedHouse from "@/components/house/DetailedHouse";
+import OrdinancesPanel from "@/components/map/OrdinancesPanel";
+import AIDrawer from "@/components/ai/AIDrawer";
 import CityBar from "@/components/CityBar";
-import { C, F, T } from "@/lib/theme";
-import RoofingSubtype from "../components/permits/RoofingSubtype";
-import PrivateProviderStep from "../components/permits/PrivateProviderStep";
-
-const ZONE_INFO = {
-  "Roof / Re-Roof": "Required for roof replacement, and for repairs above a threshold your city sets. Broward is a High-Velocity Hurricane Zone, so roofing products and fastening are held to stricter standards — see the county rules on the permit.",
-  "Solar Panels": "Electrical and building permits required. HOAs cannot prohibit solar installation under Florida Statute 163.04.",
-  "Window Replacement": "Impact-resistant windows required in HVHZ (all of Broward County). Permit required for all window replacements.",
-  "Door Replacement": "Permit required for exterior door replacements. Impact-rated doors required in HVHZ.",
-  "Garage Door": "Permit required. Must meet wind load requirements for HVHZ (170mph).",
-  "A/C Replacement": "Mechanical permit required. A Notice of Commencement may also be needed depending on the job value — the threshold differs for HVAC.",
-  "Electrical Service": "Electrical permit required for panel upgrades, new circuits, or service changes.",
-  "Pool & Spa": "Building, electrical, and plumbing permits required. Florida's Pool Safety Act also requires a barrier — see the county rules on the permit for the current requirement.",
-  "Pool Equipment": "Permit required for equipment replacement. Electrical permit needed if wiring is involved.",
-  "Driveway / Walkway": "Permit required for new driveways or significant expansions. Check setback requirements.",
-  "Driveway (Paver)": "Permit required for new driveways or significant expansions. Check setback requirements.",
-  "Walkway / Sidewalk": "Permit required for new driveways or significant expansions. Check setback requirements.",
-  "Fence / Gate": "Permit required for fence and gate installation. Height and setback rules vary by city.",
-  "Patio / Slab": "Permit required for new patio slabs or significant concrete work.",
-  "Covered Patio": "Building permit required for covered outdoor structures.",
-  "Pergola": "Permit required for pergola or gazebo structures.",
-  "Residential Remodel": "Building permit required for interior renovations affecting structure, electrical, or plumbing.",
-  "Residential Addition": "Building permit required for any addition to the living space.",
-  "Plumbing": "Plumbing permit required for new fixtures, drain work, or supply line changes.",
-  "Pool Deck": "Permit required for pool deck construction or resurfacing.",
-  "Irrigation System": "Permit required for new irrigation or sprinkler systems.",
-};
-
-
-const LABEL_TO_MAP_ZONE = {
-  "Roof / Re-Roof": "roof", "Solar Panels": "roof", "Garage Door": "garage",
-  "Window Replacement": "windows", "Door Replacement": "windows",
-  "Pool & Spa": "pool", "Pool Equipment": "pool", "Pool Deck": "pool",
-  "Fence / Gate": "fence", "A/C Replacement": "hvac", "HVAC / Mechanical": "hvac",
-  "Electrical Service": "electrical", "Irrigation System": "backyard",
-  "Patio / Slab": "backyard", "Covered Patio": "backyard", "Pergola": "backyard",
-  "Driveway (Paver)": "driveway", "Driveway / Walkway": "driveway",
-  "Walkway / Sidewalk": "driveway", "Sidewalk / Curb": "driveway",
-  "Residential Remodel": "interior", "Residential Addition": "structure",
-  "Plumbing": "interior", "Sign Permit": "structure", "Parking Lot / Paving": "driveway",
-  "EV Charging Station": "electrical", "Light Pole / Utility": "electrical",
-  "Underground Drainage": "backyard", "Asphalt / Milling & Paving": "driveway",
-  "Seal Coat & Striping": "driveway", "Pavement / Earthwork": "driveway",
-  "Utility Boring": "structure",
-};
-
-
-const PROPERTY_TYPES = [
-  { value: "residential", label: "Single-Family" },
-  { value: "commercial",  label: "Commercial" },
-  { value: "condo",       label: "Condo" },
-];
-
-const RESIDENTIAL_VIEW_OPTIONS = [
-  { value: "front", label: "Front View" },
-  { value: "back",  label: "Back View" },
-  { value: "eagle", label: "Floor Plan" },
-];
-
-const COMMERCIAL_VIEW_OPTIONS = [
-  { value: "commercial_building", label: "Building" },
-  { value: "commercial",          label: "Site / Eng." },
-];
-
-const COMMERCIAL_SUBTYPES = [
-  { id: "building", label: "Commercial Building", desc: "Offices, retail, restaurants, warehouses", icon: Building2, view: "commercial_building" },
-  { id: "site",     label: "Site & Engineering",  desc: "Parking lots, driveways, EV chargers, sidewalks", icon: HardHat, view: "commercial" },
-  { id: "mixed",    label: "Mixed Use / Other",   desc: "Projects spanning both categories", icon: Layers, view: "commercial_building" },
-];
-
-const PERMIT_LIFECYCLE_STEPS = [
-  { n: 1, title: "Pre-Check",     desc: "Verify local zoning and neighbor clearance." },
-  { n: 2, title: "Submission",    desc: "Digital blueprints and site plan upload." },
-  { n: 3, title: "Review & Pay",  desc: "City engineer review and fee processing." },
-];
-
+import { C, F, T, RADIUS } from "@/lib/theme";
 
 function CityNotCovered({ city, cityRow }) {
   const county = cityUsesBrowardCounty(cityRow);
@@ -110,7 +33,7 @@ function CityNotCovered({ city, cityRow }) {
           <p className="text-sm text-gray-500 mt-1.5 leading-relaxed">
             {county
               ? `${city} has no separate building department. Applications, fees and inspections all go through the Broward County Building Division.`
-              : `${city} runs its own building department, but we don't have its permit types on file. Contact them directly — or switch to a city we cover to see how the guide works.`}
+              : `${city} runs its own building department, but we don't have its permit types on file. Contact them directly — or switch to a city we cover.`}
           </p>
 
           <div className="flex flex-wrap gap-2 mt-4">
@@ -135,287 +58,202 @@ function CityNotCovered({ city, cityRow }) {
   );
 }
 
+const permitUrl = (permit, city) =>
+  `/PermitInfo?permit=${encodeURIComponent(permit.name)}&city=${encodeURIComponent(city)}`;
+
+function PermitRow({ permit, city, first }) {
+  return (
+    <li style={{ borderTop: first ? "none" : `1px solid ${C.line}` }}>
+      <Link
+        to={permitUrl(permit, city)}
+        className="flex items-center gap-3 px-4 py-3 no-underline transition-colors hover:bg-[#f7f9fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block" style={{ color: C.ink, fontFamily: F.head, fontSize: T.body, fontWeight: 700, lineHeight: 1.35 }}>
+            {permit.name}
+          </span>
+          {describePermit(permit) && (
+            <span className="mt-0.5 block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.45 }}>{describePermit(permit)}</span>
+          )}
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * Every permit a city issues: on a detailed house, and as a searchable list.
+ *
+ * Home's house covers the dozen most common jobs. This one has a spot for
+ * nearly every permit, and the list below has the rest (paperwork, signs,
+ * commercial work). City, view, spot, search and filter all live in the
+ * address, so coming back from a permit returns to the same place.
+ */
 export default function PermitGuide() {
-  const urlParams      = new URLSearchParams(window.location.search);
-  const urlCity        = urlParams.get("city") || "";
-  const urlPropertyType = urlParams.get("propertyType") || "residential";
-  const urlZone        = urlParams.get("zone") || "";
+  const [params, setParams] = useSearchParams();
+  const city = resolveCity(params.get("city"));
+  // Old links name a zone of the house picture instead of a search.
+  const zone = params.get("zone") || "";
+  const group = params.get("group") || "all";
+  const zonePart = partForZone(zone)?.id || "";
+  const spot = params.get("part") ?? zonePart;
+  const view = params.get("view") === "back" ? "back" : "front";
+  const query = params.get("q") ?? (zonePart ? "" : zone);
 
   const { cities } = useCities();
+  const [codesOpen, setCodesOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [aiOpen, setAiOpen] = useState(false);
 
-  const [propertyType, setPropertyType]   = useState(urlPropertyType);
-  const [commercialSubtype, setCommercialSubtype] = useState(null);
-  const [residentialView, setResidentialView] = useState("front");
-  const [commercialView, setCommercialView]   = useState("commercial");
-  const [showHighlights, setShowHighlights]   = useState(true);
-  const [panelOpen, setPanelOpen]             = useState(!!urlZone);
-  const [selectedPermit, setSelectedPermit]   = useState(null);
-  const [city, setCity]                       = useState(resolveCity(urlCity));
-  const [ordinancesPanelOpen, setOrdinancesPanelOpen] = useState(false);
-  const [aiOpen, setAiOpen]                   = useState(false);
-  const [aiInitialMessage, setAiInitialMessage] = useState("");
-  const [roofingSubtype, setRoofingSubtype]   = useState(null);
-  const [privateProvider, setPrivateProvider] = useState(null);
-  const [showRoofingStep, setShowRoofingStep] = useState(false);
-  const [showPrivateProviderStep, setShowPrivateProviderStep] = useState(false);
-  const [zoneInfoPanel, setZoneInfoPanel]     = useState(null);
-
-  const { data: allPermits = [], isLoading: permitsLoading } = useQuery({
-    queryKey: ["supabase-permit-types", city],
-    queryFn:  () => fetchPermitTypes(city),
+  const { data: permits = [], isLoading } = useQuery({
+    queryKey: ["permit-types", city],
+    queryFn: () => fetchPermitTypes(city),
     staleTime: 5 * 60 * 1000,
   });
 
-  const isResidential  = propertyType === "residential" || propertyType === "condo";
-  const activeView     = isResidential ? residentialView : commercialView;
-  const activeViewOptions = isResidential ? RESIDENTIAL_VIEW_OPTIONS : COMMERCIAL_VIEW_OPTIONS;
-
-  const setActiveView = (v) => { if (isResidential) setResidentialView(v); else setCommercialView(v); };
-
-  const handlePropertyTypeChange = (type) => {
-    setPropertyType(type);
-    if (type === "commercial") setCommercialSubtype(null);
-    setShowRoofingStep(false);
-    setShowPrivateProviderStep(false);
-    setRoofingSubtype(null);
-    setPrivateProvider(null);
+  const go = (next) => {
+    const all = { city, q: query, group, part: spot, view, ...next };
+    if (all.group === "all") all.group = "";
+    if (all.view === "front") all.view = "";
+    setParams(Object.fromEntries(Object.entries(all).filter(([, v]) => v)), { replace: true, preventScrollReset: true });
   };
 
-  const handleZoneClick = (zoneLabel, zoneDesc) => {
-    const isRoofing = zoneLabel.toLowerCase().includes("roof");
-    setShowRoofingStep(isRoofing);
-    setShowPrivateProviderStep(true);
-    setRoofingSubtype(null);
-    setPrivateProvider(null);
-    const mapZone = LABEL_TO_MAP_ZONE[zoneLabel];
-    // House parts match on permit name; map_zone is only for the commercial site.
-    const part = partForZone(zoneLabel);
-    const found = part
-      ? matchPermits(part, allPermits)
-      : { permits: mapZone ? allPermits.filter(p => p.map_zone === mapZone) : [], closest: false };
-    const matching = found.closest
-      ? found.permits.map(p => ({ ...p, _closestTo: part.label }))
-      : found.permits;
-    const zoneDescription = ZONE_INFO[zoneLabel] || zoneDesc || "";
-    setZoneInfoPanel({ label: zoneLabel, description: zoneDescription });
-    if (matching.length === 1) {
-      setSelectedPermit(matching[0]);
-    } else if (matching.length > 1) {
-      const exact = matching.find(p => p.name === zoneLabel) || matching[0];
-      setSelectedPermit({ ...exact, _allMatching: matching });
-    } else {
-      setSelectedPermit({ name: zoneLabel, description: zoneDescription, typical_requirements: [], documents_needed: [], inspections_required: [] });
-    }
-  };
-
-  const COMMERCIAL_BUILDING_CATS = ["building", "electrical", "plumbing", "fire", "certificate"];
-  const COMMERCIAL_SITE_CATS     = ["engineering", "planning", "additional"];
-
-  const panelPermits = (() => {
-    if (propertyType !== "commercial" || !commercialSubtype) return allPermits;
-    if (commercialSubtype.id === "building") return allPermits.filter(p => COMMERCIAL_BUILDING_CATS.includes(p.category));
-    if (commercialSubtype.id === "site")     return allPermits.filter(p => COMMERCIAL_SITE_CATS.includes(p.category));
-    return allPermits;
-  })();
+  const found = searchPermits(permits, query);
+  const groups = PERMIT_GROUPS
+    .map(g => ({ ...g, items: found.filter(p => groupFor(p) === g.id) }))
+    .filter(g => g.items.length > 0);
+  // A chosen group can be empty after a new search or city; show everything then.
+  const active = groups.some(g => g.id === group) ? group : "all";
+  const shown = active === "all" ? groups : groups.filter(g => g.id === active);
 
   return (
-    <div style={{ background: C.ground, fontFamily: F.body, color: C.ink }} className="pb-24">
-      {/* The page used to open with a second "OpenPermit" wordmark sitting an
-          inch below the real one in the app header, a bell that did nothing,
-          and a third city selector. City now comes from the shared bar. */}
-      {/* Always shown, even when a ?city= param pinned one. Arriving from a
-          coverage link used to hide the switcher entirely, which left the
-          reader in that city with no way out. */}
-      <CityBar value={city} onChange={(val) => { setCity(val); rememberCity(val); }} />
+    <div style={{ background: C.ground, fontFamily: F.body, color: C.ink, minHeight: "100vh" }} className="pb-24">
+      <CityBar value={city} onChange={(name) => { rememberCity(name); go({ city: name }); }} />
 
-      <div className="mx-auto max-w-[900px] px-4 pt-5">
-        <h1 style={{ fontFamily: F.head, fontSize: T.title, fontWeight: 800, letterSpacing: "-0.02em" }}>
-          Permit guide
+      <div className="mx-auto max-w-[1160px] px-4 pt-6">
+        <h1 style={{ fontFamily: F.head, fontSize: T.display, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.15 }}>
+          All permits in {city}
         </h1>
-        <p className="mt-1" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.55 }}>
-          Tap a part of the house to see what {city} requires for it — the documents, the
-          inspections and what it costs.
+        <p className="mt-1.5" style={{ color: C.muted, fontSize: T.body, lineHeight: 1.5 }}>
+          Tap your project on the house, or search the list below it.
         </p>
 
-        {/* Property type toggle */}
-        <div className="mt-4 flex gap-2">
-          {PROPERTY_TYPES.map(pt => {
-            const on = propertyType === pt.value;
-            return (
-              <button
-                key={pt.value}
-                onClick={() => handlePropertyTypeChange(pt.value)}
-                aria-pressed={on}
-                className="px-4 py-2 transition-colors"
-                style={{
-                  borderRadius: 999,
-                  background: on ? C.brand : C.surface,
-                  color: on ? "#fff" : C.muted,
-                  border: `1px solid ${on ? C.brand : C.line}`,
-                  fontFamily: F.head,
-                  fontSize: T.small,
-                  fontWeight: 700,
-                }}
-              >
-                {pt.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mx-auto w-full max-w-[900px] space-y-5 px-4 pt-5">
-        {/* Commercial subtype selector */}
-        {propertyType === "commercial" && !commercialSubtype && (
-          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-            <p className="text-sm font-bold text-gray-800 mb-3">What type of commercial project?</p>
-            <div className="space-y-2">
-              {COMMERCIAL_SUBTYPES.map(sub => {
-                const Icon = sub.icon;
-                return (
-                  <button key={sub.id} onClick={() => { setCommercialSubtype(sub); setCommercialView(sub.view); }}
-                    className="w-full flex items-center gap-3 p-3.5 rounded-2xl border border-gray-100 hover:border-[#a9c5e0] hover:bg-[#eaf1f8]/40 transition-all text-left">
-                    <div className="w-10 h-10 rounded-xl bg-[#eaf1f8] flex items-center justify-center shrink-0">
-                      <Icon className="w-5 h-5 text-[#003466]" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-800">{sub.label}</p>
-                      <p className="text-xs text-gray-400">{sub.desc}</p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-gray-300 shrink-0" />
-                  </button>
-                );
-              })}
+        {isLoading ? (
+          <p role="status" className="py-12 text-center" style={{ color: C.muted, fontSize: T.body }}>Getting {city}&rsquo;s permits…</p>
+        ) : permits.length === 0 ? (
+          <div className="mt-5"><CityNotCovered city={city} cityRow={cities.find(c => c.name === city)} /></div>
+        ) : (
+          <>
+            <div className="mt-4">
+              <DetailedHouse
+                permits={permits}
+                permitUrl={(p) => permitUrl(p, city)}
+                viewId={view}
+                spotId={spot}
+                onView={(id) => go({ view: id, part: "" })}
+                onSpot={(id) => go({ part: id })}
+              />
             </div>
-          </div>
-        )}
 
-        {propertyType === "commercial" && commercialSubtype && (
-          <div className="flex items-center gap-2 px-4 py-2.5 bg-[#eaf1f8] rounded-2xl border border-[#cfe0f0]">
-            <commercialSubtype.icon className="w-4 h-4 text-[#003466] shrink-0" />
-            <span className="text-xs font-medium text-[#003466] flex-1">{commercialSubtype.label}</span>
-            <button onClick={() => setCommercialSubtype(null)} className="text-xs text-[#003466] hover:text-[#003466] underline">Change</button>
-          </div>
-        )}
-
-        {showRoofingStep && <RoofingSubtype onSelect={setRoofingSubtype} />}
-        {showPrivateProviderStep && <PrivateProviderStep onAnswer={setPrivateProvider} />}
-
-        {/* View toggle (front/back/floor plan) */}
-        {allPermits.length > 0 && (isResidential || commercialSubtype) && activeViewOptions.length > 1 && (
-          <div className="flex gap-1.5 bg-white rounded-2xl border border-gray-100 shadow-sm p-1">
-            {activeViewOptions.map(opt => (
-              <button key={opt.value} onClick={() => setActiveView(opt.value)}
-                className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all ${
-                  activeView === opt.value ? "bg-[#003466] text-white shadow-sm" : "text-gray-500 hover:text-gray-700"
-                }`}>
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* No permit data for this city — say so, and give a real next step */}
-        {!permitsLoading && allPermits.length === 0 && (
-          <CityNotCovered city={city} cityRow={cities.find(c => c.name === city)} />
-        )}
-
-        {/* House diagram */}
-        {allPermits.length > 0 && (isResidential || commercialSubtype) && (
-          <div className="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm">
-            <HouseView view={activeView} showHighlights={showHighlights} onZoneClick={handleZoneClick} />
-            <div className="flex gap-2 p-3 border-t border-gray-50">
-              <button onClick={() => setShowHighlights(!showHighlights)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-all">
-                {showHighlights ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                {showHighlights ? "Hide Zones" : "Show Zones"}
-              </button>
-              <button onClick={() => setPanelOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-all">
-                <List className="w-3.5 h-3.5" /> Browse All
-              </button>
-              <button onClick={() => setOrdinancesPanelOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-all">
-                <BookOpen className="w-3.5 h-3.5" /> Codes
-              </button>
+            <h2 className="mt-8" style={{ fontFamily: F.head, fontSize: T.title, fontWeight: 800, letterSpacing: "-0.01em" }}>
+              Full list
+            </h2>
+            <div
+              className="mt-3 flex items-center gap-2 pl-3.5 pr-1.5 focus-within:ring-2"
+              style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}
+            >
+              <Search className="h-5 w-5 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
+              <label htmlFor="permit-search" className="sr-only">Search permits</label>
+              <input
+                id="permit-search"
+                type="text"
+                value={query}
+                onChange={(e) => go({ q: e.target.value })}
+                placeholder="Search, like water heater or shed"
+                autoComplete="off"
+                className="h-12 min-w-0 flex-1 bg-transparent focus:outline-none"
+                style={{ fontFamily: F.body, fontSize: T.lead, color: C.ink }}
+              />
+              {query && (
+                <button type="button" onClick={() => go({ q: "" })} aria-label="Clear search" className="flex h-10 w-10 items-center justify-center" style={{ color: C.muted }}>
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
-          </div>
-        )}
 
-        {/* Permit Lifecycle card */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-          <h2 className="text-base font-bold text-gray-900 mb-4">Permit Lifecycle</h2>
-          <div className="space-y-4">
-            {PERMIT_LIFECYCLE_STEPS.map((step, i) => (
-              <div key={step.n} className="flex items-start gap-4">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 text-white font-bold text-sm" style={{ background: "#003466" }}>
-                  {step.n}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-gray-800 text-sm">{step.title}</p>
-                  <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">{step.desc}</p>
-                </div>
-                {i < PERMIT_LIFECYCLE_STEPS.length - 1 && (
-                  <div className="absolute ml-4 mt-9 w-0.5 h-4 bg-gray-100" style={{ display: "none" }} />
-                )}
+            {groups.length > 1 && (
+              <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Kind of project">
+                {[{ id: "all", label: "All", items: found }, ...groups].map(g => {
+                  const on = active === g.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => go({ group: g.id })}
+                      aria-pressed={on}
+                      className="min-h-[40px] shrink-0 whitespace-nowrap px-3.5 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        background: on ? C.brand : C.surface, color: on ? "#ffffff" : C.ink,
+                        border: `1px solid ${on ? C.brand : C.line}`, borderRadius: 999,
+                        fontFamily: F.head, fontSize: T.small, fontWeight: 700,
+                      }}
+                    >
+                      {g.label} <span style={{ opacity: 0.7, fontWeight: 600 }}>{g.items.length}</span>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        </div>
+            )}
 
-        {/* Need a Pro? CTA */}
-        <div className="rounded-2xl p-5 text-white" style={{ background: "#003466" }}>
-          <h2 className="text-lg font-extrabold mb-2">Need a Pro?</h2>
-          <p className="text-[#cfe0f0] text-sm leading-relaxed mb-4">
-            A permit expediter can handle the paperwork for you. Ask and we'll point you to one.
-          </p>
-          <button
-            onClick={() => { setAiInitialMessage("I need help finding a permit expediter."); setAiOpen(true); }}
-            className="w-full flex items-center justify-center gap-2 py-3.5 bg-white rounded-2xl text-[#003466] font-bold text-sm hover:bg-[#eaf1f8] transition-colors">
-            Ask for help <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+            <p role="status" className="sr-only">{found.length} permits found</p>
+
+            {found.length === 0 && (
+              <div className="mt-5 px-4 py-8 text-center" style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}>
+                <p style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>
+                  Nothing in {city}&rsquo;s list matches &ldquo;{query}&rdquo;
+                </p>
+                <p className="mt-1" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.5 }}>
+                  That doesn&rsquo;t mean you don&rsquo;t need a permit. Try another word, or ask the city.
+                </p>
+              </div>
+            )}
+
+            <div className="mt-6 gap-5 lg:columns-2">
+              {shown.map(g => (
+                <section key={g.id} className="mb-6 break-inside-avoid">
+                  <h3 className="mb-2" style={{ fontFamily: F.head, fontSize: T.lead, fontWeight: 800, letterSpacing: "-0.01em" }}>{g.label}</h3>
+                  <ul className="overflow-hidden" style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}>
+                    {g.items.map((p, i) => <PermitRow key={p.id || p.name} permit={p} city={city} first={i === 0} />)}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setCodesOpen(true)}
+          className="mt-6 flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-[#f7f9fb] focus-visible:outline-none focus-visible:ring-2"
+          style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: RADIUS }}
+        >
+          <BookOpen className="h-5 w-5 shrink-0" style={{ color: C.brand }} aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block" style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>{city}&rsquo;s local rules</span>
+            <span className="block" style={{ color: C.muted, fontSize: T.small }}>Setbacks, heights and other city codes</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
+        </button>
       </div>
-
-      {/* Modals & panels */}
-      {selectedPermit && (
-        <PermitPopup permit={selectedPermit} city={city} userMode="homeowner"
-          onClose={() => { setSelectedPermit(null); setZoneInfoPanel(null); }} />
-      )}
-
-      <PermitsPanel
-        permits={panelPermits} open={panelOpen} onClose={() => setPanelOpen(false)}
-        onSelectPermit={(p) => { setSelectedPermit(p); setPanelOpen(false); }}
-        initialSearch={urlZone} city={city}
-      />
-      {panelOpen && <div className="fixed inset-0 bg-black/30 z-40" onClick={() => setPanelOpen(false)} />}
 
       <OrdinancesPanel
-        open={ordinancesPanelOpen} onClose={() => setOrdinancesPanelOpen(false)}
-        city={city} onAskAI={(msg) => { setAiInitialMessage(msg); setAiOpen(true); }}
+        open={codesOpen}
+        onClose={() => setCodesOpen(false)}
+        city={city}
+        onAskAI={(msg) => { setQuestion(msg); setAiOpen(true); }}
       />
-
-      <AIDrawer open={aiOpen} onClose={() => setAiOpen(false)} currentPageName="PermitGuide" initialMessage={aiInitialMessage} />
-
-      {zoneInfoPanel && !selectedPermit && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md">
-          <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-4">
-            <div className="flex items-start justify-between gap-3 mb-2">
-              <h3 className="font-bold text-gray-900 text-sm">{zoneInfoPanel.label}</h3>
-              <button onClick={() => setZoneInfoPanel(null)} className="text-gray-400 hover:text-gray-700">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-gray-500 leading-relaxed mb-3">{zoneInfoPanel.description}</p>
-            <a href={`/PermitGuide?city=${encodeURIComponent(city)}&zone=${encodeURIComponent(zoneInfoPanel.label)}`}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white text-sm font-bold no-underline"
-              style={{ background: "#003466" }}>
-              View Full Requirements <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-          </div>
-        </div>
-      )}
-
+      <AIDrawer open={aiOpen} onClose={() => setAiOpen(false)} currentPageName="PermitGuide" initialMessage={question} />
     </div>
   );
 }
