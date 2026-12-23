@@ -249,7 +249,7 @@ function DocumentsSection({ documents, city }) {
       </div>
       <ul className="space-y-3">
         {documents.map((doc, i) => {
-          const pe = explainDocument(doc, explainers);
+          const pe = explainDocument(doc, explainers, city);
           return (
             <li key={i} onClick={() => toggle(doc)} className="flex items-start gap-2.5 cursor-pointer group">
               {checked[doc]
@@ -356,6 +356,12 @@ export default function PermitPopup({ permit, city, userMode = "homeowner", onCl
         )}
 
         <div className="p-5 space-y-5">
+          {current._closestTo && (
+            <p className="rounded-xl px-3 py-2.5 text-xs leading-relaxed" style={{ background: C.warnSoft, color: C.warn }}>
+              {city} doesn&rsquo;t list &ldquo;{current._closestTo.toLowerCase()}&rdquo; separately. This is the closest permit we have, so confirm it with the city.
+            </p>
+          )}
+
           {/* HVHZ Callout — always shown for all Broward permits */}
           <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl border border-[#c3d3e2] bg-[#e7eef6]">
             <Wind className="w-4 h-4 text-[#003466] mt-0.5 flex-shrink-0" />

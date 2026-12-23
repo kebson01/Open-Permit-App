@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Search, BookOpen, HardHat } from "lucide-react";
+import { House, Search, BookOpen, HardHat } from "lucide-react";
 import InstallPrompt from "@/components/InstallPrompt";
 import AskButton from "@/components/ai/AskButton";
 import { C, F, T } from "@/lib/theme";
@@ -17,10 +17,11 @@ import { C, F, T } from "@/lib/theme";
  * one place per breakpoint, and the footer reserves the tab bar's height.
  */
 
-// The whole app. The property report is reached by searching from Home, so
-// "Look up" covers both; Permit Guide and Contractors are the supporting tools.
+// The whole app. Home is the tappable house; the property report also has its
+// own entry so someone checking an address doesn't have to go through Home.
 const NAV_ITEMS = [
-  { to: "/",            label: "Look up",      icon: Search,   also: ["/property"] },
+  { to: "/",            label: "Home",         icon: House },
+  { to: "/property",    label: "Look up",      icon: Search },
   { to: "/PermitGuide", label: "Permit Guide", icon: BookOpen },
   { to: "/contractors", label: "Contractors",  icon: HardHat },
 ];

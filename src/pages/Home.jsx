@@ -1,21 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  Search, BookOpen, HardHat, ChevronRight, ChevronDown,
-  ShieldAlert, ListChecks, Wrench, Home as HomeIcon, KeyRound, Hammer, FileText,
-} from "lucide-react";
+import { Search, BookOpen, HardHat, ChevronRight, ChevronDown } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import { useCities } from "@/hooks/useCities";
+import HousePicker from "@/components/home/HousePicker";
 import { C, F, T, RADIUS, SHADOW } from "@/lib/theme";
 
 /**
- * The start screen.
+ * The start screen: a house you can tap.
  *
- * Open Permit is now a property permit lookup first: someone arrives with an
- * address and one question — is anything open on this house? So the page
- * leads with the address search, says plainly what the report shows, and
- * keeps the permit guide and contractor search as supporting tools below.
- * Questions go to the small "Ask a question" button in the corner.
+ * Homeowners come first. Most know what they want to do ("put up a fence"),
+ * not what the permit is called, so the page opens on the picture. Checking a
+ * property's history is the second question, with its own search underneath.
  */
 
 // Each of these previously cited a bill number and effective date. Verified
@@ -51,21 +47,8 @@ const LAW_CARDS = [
   },
 ];
 
-const WHAT_YOU_SEE = [
-  { icon: ShieldAlert, title: "One clear answer", body: "Action needed, worth a look, or no open permits." },
-  { icon: ListChecks,  title: "Every permit on file", body: "What the work was, when, and where it stands." },
-  { icon: Wrench,      title: "How to close it", body: "Plain steps and who to call at the city." },
-];
-
-const WHO = [
-  { icon: KeyRound,  title: "Buying a home",     body: "Catch open or expired permits before closing." },
-  { icon: HomeIcon,  title: "Own a home",        body: "Close out old permits before you sell or refinance." },
-  { icon: Hammer,    title: "Contractors",       body: "Check a job site's history before you quote." },
-  { icon: FileText,  title: "Realtors and title", body: "Screen a listing or closing file in a minute." },
-];
-
 const TOOLS = [
-  { icon: BookOpen, to: "/PermitGuide", title: "Permit Guide",              sub: "What a city requires for the work you're planning" },
+  { icon: BookOpen, to: "/PermitGuide", title: "Full permit guide",         sub: "Indoor work, commercial jobs and every permit type" },
   { icon: HardHat,  to: "/contractors", title: "Find a licensed contractor", sub: "Search the state licence file by trade and city" },
 ];
 
@@ -156,32 +139,20 @@ export default function Home() {
   return (
     <div style={{ background: C.ground, fontFamily: F.body, color: C.ink }}>
 
-      {/* ── SEARCH ─────────────────────────────────────────────────── */}
-      <section style={{ background: C.brand }}>
-        <div className="mx-auto max-w-[720px] px-4 pb-9 pt-8 md:pb-12 md:pt-12">
-          <p
-            className="mb-2 uppercase"
-            style={{ color: "#a9c3dd", fontFamily: F.head, fontSize: T.caption, fontWeight: 700, letterSpacing: "0.08em" }}
-          >
-            Broward County, Florida
-          </p>
-          <h1
-            style={{
-              color: "#ffffff", fontFamily: F.head, fontSize: "clamp(28px, 6vw, 40px)", fontWeight: 800,
-              letterSpacing: "-0.02em", lineHeight: 1.1, textWrap: "balance",
-            }}
-          >
-            Look up any property&rsquo;s permit history
-          </h1>
-          <p className="mt-3" style={{ color: "#d4e2ef", fontSize: T.lead, lineHeight: 1.5, maxWidth: 560 }}>
-            See every permit on file, what&rsquo;s still open, and how to close it, before you buy, build or sell.
-          </p>
+      <HousePicker />
 
+      <div className="mx-auto max-w-[720px] space-y-8 px-4 pb-12 pt-8">
+
+        {/* ── ADDRESS LOOKUP ────────────────────────────────────────── */}
+        <Section title="Checking on a property?">
+          <p className="mb-3" style={{ color: C.muted, fontSize: T.body, lineHeight: 1.5 }}>
+            Look up an address to see its past permits, what&rsquo;s still open, and how to close it.
+          </p>
           <form
             onSubmit={submit}
             role="search"
-            className="mt-6 flex flex-wrap items-center gap-2 p-2"
-            style={{ background: C.surface, borderRadius: 14, boxShadow: SHADOW }}
+            className="flex flex-wrap items-center gap-2 p-2"
+            style={{ background: C.surface, border: `1px solid ${C.line}`, borderRadius: 14, boxShadow: SHADOW }}
           >
             <div className="flex min-w-0 flex-[1_1_240px] items-center gap-2 px-2">
               <Search className="h-5 w-5 shrink-0" style={{ color: C.faint }} aria-hidden="true" />
@@ -191,7 +162,7 @@ export default function Home() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Street address or folio number"
+                placeholder="Street address"
                 autoComplete="street-address"
                 className="h-12 min-w-0 flex-1 bg-transparent focus:outline-none"
                 style={{ fontFamily: F.body, fontSize: T.lead, color: C.ink }}
@@ -206,59 +177,10 @@ export default function Home() {
               Check permits
             </button>
           </form>
-          <p className="mt-3" style={{ color: "#a9c3dd", fontSize: T.small }}>
-            Free to search. No account needed.
-          </p>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-[720px] space-y-8 px-4 pb-12 pt-7">
-
-        {/* ── WHAT THE REPORT SHOWS ─────────────────────────────────── */}
-        <Section title="What you get for an address">
-          <Card>
-            <ul className="grid sm:grid-cols-3">
-              {WHAT_YOU_SEE.map((w, i) => (
-                <li
-                  key={w.title}
-                  className={`flex gap-3 p-4 ${i > 0 ? "border-t sm:border-l sm:border-t-0" : ""}`}
-                  style={{ borderColor: C.line }}
-                >
-                  <w.icon className="mt-0.5 h-5 w-5 shrink-0" style={{ color: C.brand }} aria-hidden="true" />
-                  <span>
-                    <span className="block" style={{ fontFamily: F.head, fontSize: T.small, fontWeight: 700 }}>{w.title}</span>
-                    <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.5 }}>{w.body}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </Section>
-
-        {/* ── WHO IT'S FOR ──────────────────────────────────────────── */}
-        <Section title="Who uses Open Permit">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {WHO.map(w => (
-              <Card key={w.title}>
-                <div className="flex gap-3 p-4">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center"
-                    style={{ background: C.brandSoft, borderRadius: 10 }}
-                  >
-                    <w.icon className="h-5 w-5" style={{ color: C.brand }} aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block" style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 700 }}>{w.title}</span>
-                    <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.5 }}>{w.body}</span>
-                  </span>
-                </div>
-              </Card>
-            ))}
-          </div>
         </Section>
 
         {/* ── SUPPORTING TOOLS ──────────────────────────────────────── */}
-        <Section title="Planning work?">
+        <Section title="More help">
           <Card>
             {TOOLS.map((t, i) => (
               <Link

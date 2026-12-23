@@ -53,17 +53,32 @@ export function useDocumentExplainers() {
   return explainers;
 }
 
+const aboutWeston = (text) => /weston/i.test(text || "");
+
+function forCity(e, city) {
+  if (city === "Weston") return e;
+  return {
+    ...e,
+    download_url: aboutWeston(e.download_url) ? null : e.download_url,
+    where_to_get: aboutWeston(e.where_to_get) ? null : e.where_to_get,
+  };
+}
+
 /**
  * Best explainer for a checklist item, or null when nothing matches.
  * Assumes `explainers` arrives ordered by priority descending.
+ *
+ * Many explainers were written for Weston and link to Weston's forms page,
+ * even for countywide documents. Anywhere else, those pointers are dropped:
+ * no link beats sending someone to another city's paperwork.
  */
-export function explainDocument(documentName, explainers = []) {
+export function explainDocument(documentName, explainers = [], city = "") {
   if (!documentName) return null;
   const name = documentName.toLowerCase();
 
   for (const e of explainers) {
     const patterns = Array.isArray(e.match_patterns) ? e.match_patterns : [];
-    if (patterns.some(p => p && name.includes(p))) return e;
+    if (patterns.some(p => p && name.includes(p))) return forCity(e, city);
   }
   return null;
 }

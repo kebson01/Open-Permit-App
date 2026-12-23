@@ -6,6 +6,7 @@ import { Eye, EyeOff, List, BookOpen, X, ArrowRight,
 } from "lucide-react";
 import { useCities, cityUsesBrowardCounty } from "@/hooks/useCities";
 import { fetchPermitTypes, resolveCity, rememberCity } from "@/lib/permitTypes";
+import { matchPermits, partForZone } from "@/lib/houseParts";
 import HouseView from "../components/map/HouseView";
 import PermitPopup from "../components/map/PermitPopup";
 import PermitsPanel from "../components/map/PermitsPanel";
@@ -187,7 +188,14 @@ export default function PermitGuide() {
     setRoofingSubtype(null);
     setPrivateProvider(null);
     const mapZone = LABEL_TO_MAP_ZONE[zoneLabel];
-    const matching = mapZone ? allPermits.filter(p => p.map_zone === mapZone) : [];
+    // House parts match on permit name; map_zone is only for the commercial site.
+    const part = partForZone(zoneLabel);
+    const found = part
+      ? matchPermits(part, allPermits)
+      : { permits: mapZone ? allPermits.filter(p => p.map_zone === mapZone) : [], closest: false };
+    const matching = found.closest
+      ? found.permits.map(p => ({ ...p, _closestTo: part.label }))
+      : found.permits;
     const zoneDescription = ZONE_INFO[zoneLabel] || zoneDesc || "";
     setZoneInfoPanel({ label: zoneLabel, description: zoneDescription });
     if (matching.length === 1) {
