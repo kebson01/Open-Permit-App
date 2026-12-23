@@ -12,7 +12,7 @@ const PRIMARY = "#003466";
  * before. Items with an explainer get a tappable "what's this?" affordance;
  * items without one render exactly as the city wrote them.
  */
-export default function DocumentList({ documents = [], emptyText }) {
+export default function DocumentList({ city, documents = [], emptyText }) {
   const explainers = useDocumentExplainers();
 
   if (!documents.length) {
@@ -22,7 +22,7 @@ export default function DocumentList({ documents = [], emptyText }) {
   return (
     <ul className="space-y-1.5">
       {documents.map((doc, i) => (
-        <DocumentItem key={i} name={doc} explainer={explainDocument(doc, explainers)} />
+        <DocumentItem key={i} name={doc} explainer={explainDocument(doc, explainers, city)} />
       ))}
     </ul>
   );

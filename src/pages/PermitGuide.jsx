@@ -1,15 +1,15 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, EyeOff, List, MapPin, BookOpen, X, ArrowRight,
-  Building2, Sparkles, Camera, HardHat, Layers, Bell, ChevronRight,
+import { Eye, EyeOff, List, BookOpen, X, ArrowRight,
+  Building2, HardHat, Layers, ChevronRight,
   Phone, ExternalLink, Info
 } from "lucide-react";
 import { useCities, cityUsesBrowardCounty } from "@/hooks/useCities";
 import { fetchPermitTypes, resolveCity, rememberCity } from "@/lib/permitTypes";
+import { matchPermits, partForZone } from "@/lib/houseParts";
 import HouseView from "../components/map/HouseView";
 import PermitPopup from "../components/map/PermitPopup";
 import PermitsPanel from "../components/map/PermitsPanel";
-import StandalonePhotoAnalyzer from "../components/map/StandalonePhotoAnalyzer";
 import OrdinancesPanel from "../components/map/OrdinancesPanel";
 import AIDrawer from "../components/ai/AIDrawer";
 import CityBar from "@/components/CityBar";
@@ -151,7 +151,6 @@ export default function PermitGuide() {
   const [panelOpen, setPanelOpen]             = useState(!!urlZone);
   const [selectedPermit, setSelectedPermit]   = useState(null);
   const [city, setCity]                       = useState(resolveCity(urlCity));
-  const [showPhotoAnalyzer, setShowPhotoAnalyzer] = useState(false);
   const [ordinancesPanelOpen, setOrdinancesPanelOpen] = useState(false);
   const [aiOpen, setAiOpen]                   = useState(false);
   const [aiInitialMessage, setAiInitialMessage] = useState("");
@@ -189,7 +188,14 @@ export default function PermitGuide() {
     setRoofingSubtype(null);
     setPrivateProvider(null);
     const mapZone = LABEL_TO_MAP_ZONE[zoneLabel];
-    const matching = mapZone ? allPermits.filter(p => p.map_zone === mapZone) : [];
+    // House parts match on permit name; map_zone is only for the commercial site.
+    const part = partForZone(zoneLabel);
+    const found = part
+      ? matchPermits(part, allPermits)
+      : { permits: mapZone ? allPermits.filter(p => p.map_zone === mapZone) : [], closest: false };
+    const matching = found.closest
+      ? found.permits.map(p => ({ ...p, _closestTo: part.label }))
+      : found.permits;
     const zoneDescription = ZONE_INFO[zoneLabel] || zoneDesc || "";
     setZoneInfoPanel({ label: zoneLabel, description: zoneDescription });
     if (matching.length === 1) {
@@ -357,37 +363,16 @@ export default function PermitGuide() {
           </div>
         </div>
 
-        {/* AI Photo Analysis */}
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-[#eaf1f8] flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5 text-[#003466]" />
-            </div>
-            <div>
-              <p className="font-bold text-gray-800 text-sm">AI Smart Check</p>
-              <p className="text-xs text-gray-400">Upload a photo — AI identifies permits needed</p>
-            </div>
-          </div>
-          {!showPhotoAnalyzer ? (
-            <button onClick={() => setShowPhotoAnalyzer(true)}
-              className="w-full flex items-center justify-center gap-2 border-2 border-dashed border-[#cfe0f0] rounded-xl py-3.5 text-[#003466] hover:border-[#003466] transition-colors text-sm font-semibold">
-              <Camera className="w-4 h-4" /> Upload or Take Photo
-            </button>
-          ) : (
-            <StandalonePhotoAnalyzer onClose={() => setShowPhotoAnalyzer(false)} permits={allPermits} city={city} />
-          )}
-        </div>
-
         {/* Need a Pro? CTA */}
         <div className="rounded-2xl p-5 text-white" style={{ background: "#003466" }}>
           <h2 className="text-lg font-extrabold mb-2">Need a Pro?</h2>
           <p className="text-[#cfe0f0] text-sm leading-relaxed mb-4">
-            Our permit expediters can handle the paperwork for you, cutting approval times by up to 40%.
+            A permit expediter can handle the paperwork for you. Ask and we'll point you to one.
           </p>
           <button
             onClick={() => { setAiInitialMessage("I need help finding a permit expediter."); setAiOpen(true); }}
             className="w-full flex items-center justify-center gap-2 py-3.5 bg-white rounded-2xl text-[#003466] font-bold text-sm hover:bg-[#eaf1f8] transition-colors">
-            Get Free Quote <ArrowRight className="w-4 h-4" />
+            Ask for help <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>

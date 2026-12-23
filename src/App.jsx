@@ -11,13 +11,8 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import Home from './pages/Home';
 import PermitGuide from './pages/PermitGuide';
 import PermitInfo from './pages/PermitInfo';
-import CameraScan from './pages/CameraScan';
 import PropertyLookup from './pages/PropertyLookup';
 import Contractors from './pages/Contractors';
-
-// Supporting answers, reached from a permit rather than the top nav
-import FeeCalculator from './pages/FeeCalculator';
-import ExemptionChecker from './pages/ExemptionChecker';
 
 // Admin — permit data maintenance, sign-in only exists to reach these
 import AuthSignIn from './pages/AuthSignIn';
@@ -54,13 +49,8 @@ function App() {
             <Route path="/" element={<LayoutWrapper currentPageName="Home"><Home /></LayoutWrapper>} />
             <Route path="/PermitGuide" element={<LayoutWrapper currentPageName="PermitGuide"><PermitGuide /></LayoutWrapper>} />
             <Route path="/PermitInfo" element={<LayoutWrapper currentPageName="PermitInfo"><PermitInfo /></LayoutWrapper>} />
-            <Route path="/CameraScan" element={<LayoutWrapper currentPageName="CameraScan"><CameraScan /></LayoutWrapper>} />
             <Route path="/property" element={<LayoutWrapper currentPageName="PropertyLookup"><PropertyLookup /></LayoutWrapper>} />
             <Route path="/contractors" element={<LayoutWrapper currentPageName="Contractors"><Contractors /></LayoutWrapper>} />
-
-            {/* ── PERMIT ANSWERS (linked from permit detail, not the nav) ── */}
-            <Route path="/FeeCalculator" element={<LayoutWrapper currentPageName="FeeCalculator"><FeeCalculator /></LayoutWrapper>} />
-            <Route path="/ExemptionChecker" element={<LayoutWrapper currentPageName="ExemptionChecker"><ExemptionChecker /></LayoutWrapper>} />
 
             {/* ── LEGAL ── */}
             <Route path="/privacy" element={<LayoutWrapper currentPageName="PrivacyPolicy"><PrivacyPolicy /></LayoutWrapper>} />

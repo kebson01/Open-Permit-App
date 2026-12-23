@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createPageUrl } from "@/utils";
 import {
   FileText, CheckCircle, Clock, ClipboardList, AlertTriangle,
-  MapPin, Calculator, Map, ArrowRight, SearchX
+  MapPin, Map, ArrowRight, SearchX
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fetchPermitTypes, resolveCity, rememberCity } from "@/lib/permitTypes";
@@ -29,7 +29,9 @@ export default function PermitInfo() {
   const permitName = searchParams.get("permit");
   const city       = resolveCity(searchParams.get("city"));
 
-  React.useEffect(() => { rememberCity(city); }, [city]);
+  // Only a city someone chose is worth remembering, not the fallback.
+  const cityChosen = !!searchParams.get("city");
+  React.useEffect(() => { if (cityChosen) rememberCity(city); }, [city, cityChosen]);
 
   const { data: permits = [], isLoading } = useQuery({
     queryKey: ["permit-types", city],
@@ -195,7 +197,7 @@ function PermitDetailView({ permit, city }) {
               <h3 className="font-bold text-gray-800">{card.title}</h3>
             </div>
             {card.kind === "documents" && card.items.length > 0 ? (
-              <DocumentList documents={card.items} />
+              <DocumentList city={city} documents={card.items} />
             ) : card.items.length > 0 ? (
               <ul className="space-y-2">
                 {card.items.map((item, j) => (
@@ -226,14 +228,9 @@ function PermitDetailView({ permit, city }) {
               <Map className="w-4 h-4" /> Visual Permit Guide
             </button>
           </Link>
-          <Link to={createPageUrl("CameraScan")}>
+          <Link to="/">
             <button className="px-6 py-2.5 bg-white text-[#003466] rounded-xl font-semibold text-sm hover:bg-blue-50 transition-colors flex items-center gap-2">
-              <MapPin className="w-4 h-4" /> Scan an Item
-            </button>
-          </Link>
-          <Link to={createPageUrl("FeeCalculator") + `?permit=${encodeURIComponent(permit.name)}&city=${encodeURIComponent(city)}`}>
-            <button className="px-6 py-2.5 bg-white text-[#003466] rounded-xl font-semibold text-sm hover:bg-blue-50 transition-colors flex items-center gap-2">
-              <Calculator className="w-4 h-4" /> Calculate Fees
+              <MapPin className="w-4 h-4" /> Look up a property
             </button>
           </Link>
         </div>
