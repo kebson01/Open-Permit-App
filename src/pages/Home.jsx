@@ -48,7 +48,7 @@ const LAW_CARDS = [
 ];
 
 const TOOLS = [
-  { icon: BookOpen, to: "/PermitGuide", title: "Full permit guide",         sub: "Indoor work, commercial jobs and every permit type" },
+  { icon: BookOpen, to: "/PermitGuide", title: "All permits",              sub: "Search every permit type, including indoor and commercial work" },
   { icon: HardHat,  to: "/contractors", title: "Find a licensed contractor", sub: "Search the state licence file by trade and city" },
 ];
 

@@ -26,8 +26,8 @@ export const HOUSE_PARTS = [
   { id: "patio",      label: "Patio",               zones: ["Patio / Slab"],           match: /\bpatio\b|\bslab\b|flat ?work/i, near: /driveway/i },
   { id: "covered-patio", label: "Covered patio",    zones: ["Covered Patio"],          match: /covered patio/i, near: /\baddition\b/i },
   { id: "pergola",    label: "Pergola",             zones: ["Pergola"],                match: /pergola|gazebo/i, near: /\bshed\b|accessory/i },
-  // Indoor parts, used by the Permit Guide's floor plan.
-  { id: "remodel",    label: "Remodel",             zones: ["Residential Remodel"],    match: /remodel|alteration/i },
+  // Indoor parts, from the old floor plan.
+  { id: "remodel",    label: "Kitchen or bath",     zones: ["Residential Remodel"],    match: /remodel|alteration/i },
   { id: "addition",   label: "Addition",            zones: ["Residential Addition"],   match: /\baddition\b/i },
   { id: "plumbing",   label: "Plumbing",            zones: ["Plumbing"],               match: /^plumbing$/i, near: /water heater|remodel|alteration/i },
 ];

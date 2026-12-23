@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, BookOpen } from "lucide-react";
+import { documentLink } from "@/lib/documentLinks";
 
 function CollapsibleSection({ title, count, children }) {
   const [open, setOpen] = useState(false);
@@ -46,8 +47,10 @@ function HighlightedText({ text }) {
   );
 }
 
-function DocumentItem({ doc }) {
+function DocumentItem({ doc, city }) {
   const [checked, setChecked] = useState(false);
+  // Never the model's own URL: only links we have checked.
+  const link = documentLink(doc.official_name, city) || documentLink(doc.plain_name, city);
   return (
     <li
       onClick={() => setChecked(c => !c)}
@@ -72,15 +75,15 @@ function DocumentItem({ doc }) {
             <span className="text-gray-600">{doc.where_to_get}</span>
           </p>
         )}
-        {doc.download_url && (
+        {link && (
           <a
-            href={doc.download_url}
+            href={link.url}
             target="_blank"
             rel="noopener noreferrer"
             onClick={e => e.stopPropagation()}
             className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded text-[10px] font-semibold text-blue-700 border border-blue-200 bg-blue-50 hover:bg-blue-100 transition-colors"
           >
-            Download →
+            {link.label} →
           </a>
         )}
       </div>
@@ -151,11 +154,11 @@ export default function AIResponseCard({ structured }) {
           <CollapsibleSection title="Documents needed" count={`${documents.length} items`}>
             <ul className="space-y-0">
               {documents.map((doc, i) => (
-                <DocumentItem key={i} doc={doc} />
+                <DocumentItem key={i} doc={doc} city={city_name} />
               ))}
             </ul>
             {documents.length >= 6 && (
-              <a href="/PermitGuide" className="block mt-2 text-[11px] font-semibold text-blue-600 hover:underline">See all in Permit Guide →</a>
+              <a href="/PermitGuide" className="block mt-2 text-[11px] font-semibold text-blue-600 hover:underline">See all permits →</a>
             )}
           </CollapsibleSection>
         )}
@@ -173,7 +176,7 @@ export default function AIResponseCard({ structured }) {
               ))}
             </ul>
             {requirements.length >= 6 && (
-              <a href="/PermitGuide" className="block mt-2 text-[11px] font-semibold text-blue-600 hover:underline">See all in Permit Guide →</a>
+              <a href="/PermitGuide" className="block mt-2 text-[11px] font-semibold text-blue-600 hover:underline">See all permits →</a>
             )}
             {requirements_note && (
               <p className="mt-3 text-[11px] text-gray-400 italic border-t border-gray-50 pt-2">{requirements_note}</p>

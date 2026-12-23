@@ -1,23 +1,24 @@
+import { describePermit } from "@/lib/houseSpots";
 import React from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { createPageUrl } from "@/utils";
 import {
   FileText, CheckCircle, Clock, ClipboardList, AlertTriangle,
-  MapPin, Map, ArrowRight, SearchX
+  ArrowLeft, SearchX
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fetchPermitTypes, resolveCity, rememberCity } from "@/lib/permitTypes";
 import CountyRules from "@/components/CountyRules";
 import DocumentList from "@/components/DocumentList";
+import ReadyToApply from "@/components/ReadyToApply";
+import FBCSection from "@/components/map/FBCSection";
 import { useCountyRules, rulesForPermit } from "@/lib/countyRules";
 import CityBar from "@/components/CityBar";
 import { C, F, T } from "@/lib/theme";
 
-/** Link helper so the city always travels with the reader. */
-const infoUrl = (permitName, city) =>
-  createPageUrl("PermitInfo") +
-  `?permit=${encodeURIComponent(permitName)}&city=${encodeURIComponent(city)}`;
+/** The full list for a city lives on one page; this one is for a single permit. */
+const listUrl = (city) => createPageUrl("PermitGuide") + `?city=${encodeURIComponent(city)}`;
 
 export default function PermitInfo() {
   // useSearchParams, not window.location.search. Reading the URL directly meant
@@ -49,7 +50,14 @@ export default function PermitInfo() {
     return <PermitNotFound permitName={permitName} city={city} permits={permits} />;
   }
 
-  return <GeneralPermitInfo permits={permits} isLoading={isLoading} city={city} />;
+  if (!permitName) return <Navigate to={listUrl(city)} replace />;
+
+  return (
+    <div style={{ background: C.ground, fontFamily: F.body, minHeight: "100vh" }}>
+      <PermitInfoCityBar city={city} />
+      <p role="status" className="py-12 text-center" style={{ color: C.muted, fontSize: T.body }}>Getting {city}&rsquo;s requirements…</p>
+    </div>
+  );
 }
 
 /**
@@ -111,16 +119,10 @@ function PermitNotFound({ permitName, city, permits }) {
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
-            to={createPageUrl("PermitInfo") + `?city=${encodeURIComponent(city)}`}
+            to={listUrl(city)}
             className="px-5 py-2.5 bg-[#003466] text-white rounded-xl font-semibold text-sm hover:opacity-90 transition-opacity no-underline"
           >
             Browse {city} permits
-          </Link>
-          <Link
-            to={createPageUrl("PermitGuide") + `?city=${encodeURIComponent(city)}`}
-            className="px-5 py-2.5 border border-gray-300 text-gray-700 rounded-xl font-semibold text-sm hover:bg-gray-50 transition-colors no-underline"
-          >
-            Open the Permit Guide
           </Link>
         </div>
       </div>
@@ -157,6 +159,9 @@ function PermitDetailView({ permit, city }) {
       <PermitInfoCityBar city={city} />
       <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-6">
       {/* Header */}
+      <Link to={listUrl(city)} className="mb-3 inline-flex min-h-[44px] items-center gap-1.5 no-underline hover:underline" style={{ color: C.brand, fontSize: T.small, fontWeight: 700 }}>
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All permits in {city}
+      </Link>
       <div className="mb-7">
         <h1 style={{ fontFamily: F.head, fontSize: T.display, fontWeight: 800, letterSpacing: "-0.02em", color: C.ink }}>
           {permit.name}
@@ -168,9 +173,9 @@ function PermitDetailView({ permit, city }) {
       </div>
 
       {/* Description */}
-      {permit.description && (
+      {describePermit(permit) && (
         <div className="bg-white rounded-xl border border-[#dde4eb] p-6 mb-6 shadow-sm">
-          <p className="text-gray-600 leading-relaxed">{permit.description}</p>
+          <p className="text-gray-600 leading-relaxed">{describePermit(permit)}</p>
           {permit.typical_timeline && (
             <div className="mt-4 flex items-center gap-2 text-sm text-gray-500">
               <Clock className="w-4 h-4" />
@@ -181,14 +186,14 @@ function PermitDetailView({ permit, city }) {
       )}
 
       {/* Info Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
         {cards.map((card, i) => (
           <motion.div
             key={card.title}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.1 }}
-            className="bg-white rounded-xl border border-[#dde4eb] p-6 shadow-sm"
+            className={`bg-white rounded-xl border border-[#dde4eb] p-6 shadow-sm ${card.kind === "documents" ? "md:order-first md:col-span-2" : ""}`}
           >
             <div className="flex items-center gap-3 mb-4">
               <div className={`w-10 h-10 rounded-xl ${card.color} flex items-center justify-center`}>
@@ -218,23 +223,9 @@ function PermitDetailView({ permit, city }) {
 
       <div className="mb-8"><Disclaimer city={city} /></div>
 
-      {/* CTA */}
-      <div className="rounded-xl p-8 text-center" style={{ background: "#003466" }}>
-        <h2 className="text-2xl font-bold text-white mb-2">Ready to Get Started?</h2>
-        <p className="text-blue-200 text-sm mb-6">Choose your next step to begin the permitting process</p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Link to={createPageUrl("PermitGuide") + `?city=${encodeURIComponent(city)}`}>
-            <button className="px-6 py-2.5 bg-white text-[#003466] rounded-xl font-semibold text-sm hover:bg-blue-50 transition-colors flex items-center gap-2">
-              <Map className="w-4 h-4" /> Visual Permit Guide
-            </button>
-          </Link>
-          <Link to="/">
-            <button className="px-6 py-2.5 bg-white text-[#003466] rounded-xl font-semibold text-sm hover:bg-blue-50 transition-colors flex items-center gap-2">
-              <MapPin className="w-4 h-4" /> Look up a property
-            </button>
-          </Link>
-        </div>
-      </div>
+      <div className="mb-8 rounded-xl border border-[#dde4eb] bg-white p-6 shadow-sm"><FBCSection permitName={permit.name} /></div>
+
+      <ReadyToApply city={city} />
       </div>
     </div>
   );
@@ -254,95 +245,5 @@ function CountyRulesForPermit({ permit }) {
       rules={applicable}
       intro="Your city sets the requirements above. These apply across Broward County on top of them — each links to the authority that issued it."
     />
-  );
-}
-
-function GeneralPermitInfo({ permits, isLoading, city }) {
-  const CATEGORY_LABELS = {
-    building: "Building Permits",
-    electrical: "Electrical Permits",
-    plumbing: "Plumbing Permits",
-    mechanical: "Mechanical Permits",
-    fire: "Fire Code Services",
-    certificate: "Certificates",
-    planning: "Planning & Zoning",
-    engineering: "Engineering Permits",
-    additional: "Additional Services",
-  };
-
-  const grouped = {};
-  permits.forEach(p => {
-    const cat = p.category || "other";
-    if (!grouped[cat]) grouped[cat] = [];
-    grouped[cat].push(p);
-  });
-
-  return (
-    <div style={{ background: C.ground, fontFamily: F.body, minHeight: "100vh" }}>
-      <PermitInfoCityBar city={city} />
-      <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-6">
-      <div className="mb-7">
-        <h1 style={{ fontFamily: F.head, fontSize: T.display, fontWeight: 800, letterSpacing: "-0.02em", color: C.ink }}>
-          Permits in {city}
-        </h1>
-        <p className="text-gray-500 mt-2">
-          {isLoading
-            ? "Loading permit types…"
-            : permits.length === 0
-              ? `We don't have ${city}'s permit types on file yet.`
-              : `${permits.length} permit type${permits.length === 1 ? "" : "s"} on file. Open one to see its requirements, documents and inspections.`}
-        </p>
-      </div>
-
-      {isLoading ? (
-        <div className="text-center py-12 text-gray-400">Loading permit types...</div>
-      ) : permits.length === 0 ? (
-        <div className="text-center py-16 bg-white rounded-xl border border-[#dde4eb]">
-          <FileText className="w-12 h-12 text-gray-200 mx-auto mb-3" />
-          <h3 className="text-lg font-semibold text-gray-600 mb-2">
-            No permit data for {city} yet
-          </h3>
-          <p className="text-gray-400 text-sm mb-5 max-w-md mx-auto">
-            We haven&rsquo;t loaded {city}&rsquo;s permit types. Contact the {city} building
-            department directly, or switch to a city we cover.
-          </p>
-          <Link to={createPageUrl("PermitGuide")} className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white rounded-xl font-semibold text-sm hover:bg-blue-700 transition-colors no-underline">
-            <Map className="w-4 h-4" /> Open Visual Permit Guide
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-8">
-          {Object.entries(grouped).map(([cat, items]) => (
-            <div key={cat}>
-              <h2 className="text-lg font-bold text-gray-700 mb-4">{CATEGORY_LABELS[cat] || cat}</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {items.map(permit => (
-                  <Link
-                    key={permit.id}
-                    to={infoUrl(permit.name, city)}
-                    className="group bg-white rounded-xl border border-[#dde4eb] p-5 hover:shadow-lg hover:border-blue-200 transition-all no-underline"
-                  >
-                    <h3 className="font-bold text-gray-800 group-hover:text-[#003466] transition-colors flex items-center gap-2">
-                      {permit.name}
-                      <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </h3>
-                    <p className="text-sm text-gray-500 mt-1 line-clamp-2">{permit.description}</p>
-                    {permit.typical_timeline && (
-                      <div className="mt-3 flex items-center gap-1.5 text-xs text-gray-400">
-                        <Clock className="w-3 h-3" />
-                        {permit.typical_timeline}
-                      </div>
-                    )}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {permits.length > 0 && <div className="mt-10"><Disclaimer city={city} /></div>}
-      </div>
-    </div>
   );
 }

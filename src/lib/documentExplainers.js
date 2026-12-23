@@ -12,6 +12,7 @@
  */
 import { useEffect, useState } from "react";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/supabase";
+import { documentLink } from "@/lib/documentLinks";
 
 const SB_HEADERS = {
   apikey: SUPABASE_ANON_KEY,
@@ -26,7 +27,7 @@ export async function loadDocumentExplainers() {
   if (_inflight) return _inflight;
 
   _inflight = fetch(
-    `${SUPABASE_URL}/rest/v1/document_plain_english?select=id,official_name,plain_name,plain_description,where_to_get,download_url,match_patterns,priority&order=priority.desc`,
+    `${SUPABASE_URL}/rest/v1/document_plain_english?select=id,official_name,plain_name,plain_description,where_to_get,match_patterns,priority&order=priority.desc`,
     { headers: SB_HEADERS }
   )
     .then(r => (r.ok ? r.json() : []))
@@ -55,12 +56,11 @@ export function useDocumentExplainers() {
 
 const aboutWeston = (text) => /weston/i.test(text || "");
 
-function forCity(e, city) {
-  if (city === "Weston") return e;
+function forCity(e, documentName, city) {
   return {
     ...e,
-    download_url: aboutWeston(e.download_url) ? null : e.download_url,
-    where_to_get: aboutWeston(e.where_to_get) ? null : e.where_to_get,
+    link: documentLink(documentName, city),
+    where_to_get: city !== "Weston" && aboutWeston(e.where_to_get) ? null : e.where_to_get,
   };
 }
 
@@ -68,9 +68,8 @@ function forCity(e, city) {
  * Best explainer for a checklist item, or null when nothing matches.
  * Assumes `explainers` arrives ordered by priority descending.
  *
- * Many explainers were written for Weston and link to Weston's forms page,
- * even for countywide documents. Anywhere else, those pointers are dropped:
- * no link beats sending someone to another city's paperwork.
+ * The link comes from the city's own wording via documentLinks.js. The table's
+ * download_url isn't used: it holds agency home pages, not the documents.
  */
 export function explainDocument(documentName, explainers = [], city = "") {
   if (!documentName) return null;
@@ -78,7 +77,7 @@ export function explainDocument(documentName, explainers = [], city = "") {
 
   for (const e of explainers) {
     const patterns = Array.isArray(e.match_patterns) ? e.match_patterns : [];
-    if (patterns.some(p => p && name.includes(p))) return forCity(e, city);
+    if (patterns.some(p => p && name.includes(p))) return forCity(e, documentName, city);
   }
   return null;
 }

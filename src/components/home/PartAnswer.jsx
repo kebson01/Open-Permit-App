@@ -59,9 +59,9 @@ function Documents({ documents, city }) {
               {title !== doc && (
                 <span className="block" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.45 }}>City calls it: {doc}</span>
               )}
-              {plain?.download_url && (
-                <a href={plain.download_url} target="_blank" rel="noopener noreferrer" style={{ color: C.brand, fontSize: T.small, fontWeight: 700 }}>
-                  Where to find it
+              {plain?.link && (
+                <a href={plain.link.url} target="_blank" rel="noopener noreferrer" style={{ color: C.brand, fontSize: T.small, fontWeight: 700 }}>
+                  {plain.link.label}
                 </a>
               )}
             </span>
