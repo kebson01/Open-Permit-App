@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { C, F, T, RADIUS, SHADOW } from "@/lib/theme";
 import {
-  KIND, classifyPermit, permitTitle, permitDate, sortByDateDesc, rollUp, rollUpText, closeOutSteps,
+  KIND, classifyPermit, permitTitle, permitDate, sortByDateDesc, rollUp, rollUpText, closeOutSteps, splitRecords,
 } from "@/lib/permitStatus";
 
 /**
@@ -93,7 +93,7 @@ function AttentionCard({ permit, city, phone, portalUrl }) {
         <div className="min-w-0 flex-1">
           <p style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 700, lineHeight: 1.35 }}>{permitTitle(permit)}</p>
           <p className="mt-0.5" style={{ color: C.muted, fontSize: T.small }}>
-            Permit {permit.RECORD_ID} · {permit.ISSUE_DATE ? "Issued" : "Applied"} {fmtDate(permitDate(permit))}
+            {kind === "code" ? "Case" : "Permit"} {permit.RECORD_ID} · {permit.ISSUE_DATE ? "Issued" : "Applied"} {fmtDate(permitDate(permit))}
             {permit.EXPIRATION_DATE ? ` · Expires ${fmtDate(permit.EXPIRATION_DATE)}` : ""}
           </p>
           {permit.DESCRIPTION && (
@@ -394,9 +394,12 @@ export default function PropertyLookup() {
   const city      = report?.city?.name || report?.coverage?.city_name || report?._fallback?.city_name || "";
   const phone     = report?.city?.building_department_phone || "";
   const portalUrl = report?.city?.portal_url || "";
-  const permits   = useMemo(() => sortByDateDesc(report?.permits || []), [report]);
+  const { permits, other, openCodeCase } = useMemo(() => {
+    const split = splitRecords(report?.permits || [], report?.folio);
+    return { ...split, permits: sortByDateDesc(split.permits), other: sortByDateDesc(split.other) };
+  }, [report]);
   const attention = permits.filter(p => KIND[classifyPermit(p)].level !== "ok");
-  const summary   = rollUp(permits, !!report?.coverage?.has_permit_records);
+  const summary   = rollUp(permits, !!report?.coverage?.has_permit_records, openCodeCase);
   const headline  = rollUpText(summary, city);
   const tone      = TONE[summary.level];
   const lastUpdated = report?.coverage?.last_updated;
@@ -573,6 +576,30 @@ export default function PropertyLookup() {
                         Show all {permits.length} permits
                       </button>
                     )}
+                  </Card>
+                )}
+
+                {other.length > 0 && (
+                  <Card>
+                    <details>
+                      <summary className="cursor-pointer" style={{ fontFamily: F.head, fontSize: T.body, fontWeight: 800 }}>
+                        Other city records ({other.length})
+                      </summary>
+                      <p className="mt-2" style={{ color: C.muted, fontSize: T.small, lineHeight: 1.55 }}>
+                        Business licences, estoppel letters and similar paperwork. These aren&rsquo;t permits, so they don&rsquo;t
+                        count in the status above.
+                      </p>
+                      <ul className="mt-2">
+                        {other.map(p => (
+                          <li key={p.RECORD_ID || p.id} className="py-2" style={{ borderTop: `1px solid ${C.line}`, fontSize: T.small }}>
+                            <span className="block" style={{ fontWeight: 600 }}>{permitTitle(p)}</span>
+                            <span className="block" style={{ color: C.muted, fontSize: T.caption }}>
+                              {p.RECORD_ID} · {fmtDate(permitDate(p))}{p.PERMIT_STATUS ? ` · ${p.PERMIT_STATUS}` : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   </Card>
                 )}
 
